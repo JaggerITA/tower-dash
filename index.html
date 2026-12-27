@@ -27,6 +27,7 @@ button:disabled{opacity:.5;cursor:default}
 .sky svg{position:absolute;inset:0;width:100%;height:100%}
 .sky div{position:absolute;left:16px;bottom:14px;width:52%}
 #lang{position:absolute;left:16px;top:12px;background:#0f0a14aa}
+#solo{color:var(--dim);margin-top:6px}
 .sky p{color:var(--dim);margin-top:8px}
 .sec{padding:20px 16px 0}
 .say{display:grid;grid-template-columns:56px 1fr;gap:12px;margin-top:14px}
@@ -47,7 +48,7 @@ button:disabled{opacity:.5;cursor:default}
    <div><h1 data-t="Scatto nella torre">Scatto nella torre</h1><p id="best"></p></div><button id="lang">English</button></div>
   <section class="sec" id="today"><div><h3 id="dt"></h3><p id="ds" style="color:var(--dim)"></p></div><button id="stats" data-t="Statistiche">Statistiche</button></section>
   <section class="sec" id="talk" data-a="Dialoghi"></section>
-  <section class="sec"><div class="cash"><h2 data-t="Il covo">Il covo</h2><b id="cr"></b></div><div id="ups"></div></section>
+  <section class="sec"><div class="cash"><h2 data-t="Il covo">Il covo</h2><b id="cr"></b></div><p id="solo" data-t="Crediti, potenziamenti e armi valgono solo nella torre lunga. Nella torre del giorno partite tutti uguali."></p><div id="ups"></div></section>
   <section class="sec"><h2 data-t="Arma">Arma</h2><div id="wps"></div>
    <div id="heat"></div><button id="zero">Azzera i progressi</button></section>
  </div>
@@ -114,6 +115,7 @@ const LANG={en:{
   "Statistiche": "Stats",
   "Dialoghi": "Dialogue",
   "Il covo": "The hideout",
+  "Crediti, potenziamenti e armi valgono solo nella torre lunga. Nella torre del giorno partite tutti uguali.": "Credits, upgrades and weapons only count in the long tower. In the daily tower everyone starts equal.",
   "Arma": "Weapon",
   "Esci": "Leave",
   "Stanza di gioco. Trascina e rilascia per scattare, oppure usa frecce sinistra e destra per mirare e spazio per scattare.": "Game room. Drag and release to dash, or aim with the left and right arrows and press space.",
@@ -230,7 +232,7 @@ const LANG={en:{
   "Cambia ({0})": "Reroll ({0})",
   "Torre ripulita": "Tower cleared",
   "Segnale perso": "Signal lost",
-  "Crediti portati al covo: {0}": "Credits brought home: {0}",
+  "Crediti per la torre lunga: {0}": "Credits for the long tower: {0}",
   "Torna al covo": "Back to the hideout",
   "La Sentinella è spenta": "The Sentinel is down",
   "Ti sei ritirato": "You pulled out",
@@ -428,7 +430,7 @@ setInterval(()=>{if(!document.hidden)document.querySelectorAll('.left').forEach(
 
 /* ---------- stanza ---------- */
 const cv=$('cv'),g=cv.getContext('2d'),bg=document.createElement('canvas');
-let R,P,E,B,T,F,D,rec,decoy,obs,aim,kang=-Math.PI/2,mode='off',inv,dashes,scale=1,raf=0,lastT=0,acc=0,t0=0,cause='drone',clearT=0,waves=0,alarm=9,zones=[];
+let R,P,E,B,T,F,D,rec,decoy,obs,aim,kang=-Math.PI/2,mode='off',inv,dashes,scale=1,raf=0,lastT=0,acc=0,t0=0,cause='drone',clearT=0,waves=0,calls=0,next=null,alarm=9,zones=[];
 const N=k=>R.imp[k]||0,maxHp=()=>3+U('hp');
 const range=()=>WPS[R.wp].r*(1+.07*U('range'))*(1+.22*N('idra')+.12*N('rim'));
 const recT=()=>.13-.035*U('nerve');
@@ -438,12 +440,14 @@ function room(){
  rng=R.daily?seeded(GEN+'/'+R.day+'/'+R.f):Math.random;const c=R.daily?genFoes(R.f):ROOMS[R.f-1];
  obs=c[3]?BOSSLAY.map(o=>o.slice()):genMap();
  if(rng()<.5)obs.forEach(o=>o[0]=W-o[0]-o[2]);
- P={x:W/2,y:H-46,a:-Math.PI/2};E=[];B=[];T=[];F=[];D=null;rec=0;decoy=null;aim=null;inv=0;dashes=0;clearT=0;
+ P={x:W/2,y:H-46,a:-Math.PI/2};E=[];B=[];T=[];F=[];D=null;rec=0;decoy=null;aim=null;inv=0;dashes=0;calls=0;clearT=0;
  const add=(k,n)=>{for(let i=0;i<n;i++){let x,y,q=0;do{x=30+rnd(W-60);y=34+rnd(H-230);q++}while(q<200&&(blk(x,y,20)||E.some(e=>dist(e,{x,y})<52)));spawn(k,x,y)}};
  if(c[3])spawn('sentinella',W/2,130);
  add('drone',c[0]);add('torretta',c[1]);add('scudo',c[2]);add('cacciatore',c[4]||0);add('volatile',c[5]||0);add('drone',R.heat||0);R.hp=Math.min(R.hp,maxHp());alarm=8+Math.round(E.length*1.6);zones=[];
- waves=R.daily?+(R.f===DLAST):+(R.f>1&&R.f<LAST);mode='play';$('ov').hidden=true;hudUp();size();t0=performance.now();
+ waves=R.daily?+(R.f===DLAST):+(R.f>1&&R.f<LAST);next=place('a0');mode='play';$('ov').hidden=true;hudUp();size();t0=performance.now();
 }
+/* rinforzi e allarmi: posto fisso, uguale per tutti nella torre del giorno. Appena arrivati restano fermi un attimo */
+function place(k){if(R.daily)rng=seeded(GEN+'/'+R.day+'/'+R.f+'/'+k);let x,y,q=0;do{x=30+rnd(W-60);y=34+rnd(H-68)}while(q++<300&&blk(x,y,20));return{x,y}}
 function spawn(k,x,y){
  const hp={drone:1,torretta:lv()>4?2:1,scudo:lv()>4?2:1,cacciatore:lv()>4?2:1,volatile:1,sentinella:16}[k];
  E.push({k,x,y,hp,mx:hp,r:k==='sentinella'?24:12,t:k==='torretta'?rnd(.5):k==='cacciatore'?rnd(.3):0,a:Math.PI/2,w:0,n:0,hold:0});
@@ -474,7 +478,7 @@ function plan(p){
 function dash(a,len){
  if(mode!=='play'||D||rec>0||clearT)return;const p=cast(a,len);if(p.len<6)return;
  dashes++;if(N('esca')&&dashes%3===0)decoy={x:P.x,y:P.y,t:1};
- R.dn=(R.dn||0)+1;if((R.daily||R.f<LAST)&&--alarm<=0){alarm=4;let x,y,q=0;do{x=30+rnd(W-60);y=34+rnd(H-68)}while(q++<300&&(blk(x,y,20)||dist(P,{x,y})<130));spawn('drone',x,y);E[E.length-1].free=1;F.push({ring:34,x,y,t:.4,m:.4,c:C.bad},{txt:'Allarme',x,y:y-20,t:.7,m:.7})}
+ R.dn=(R.dn||0)+1;if((R.daily||R.f<LAST)&&--alarm<=0){alarm=4;const{x,y}=next;spawn('drone',x,y);Object.assign(E[E.length-1],{free:1,gr:.45});next=place('a'+ ++calls);F.push({ring:34,x,y,t:.4,m:.4,c:C.bad},{txt:'Allarme',x,y:y-20,t:.7,m:.7})}
  D={p,s:0,hit:new Set(),n:0,px:P.x,py:P.y};wake()}
 const parry=(e,a)=>e.k==='scudo'&&Math.abs(angd(a+Math.PI,e.a))<1.15;
 function harm(e,d){if(e.hp<=0)return;e.hp-=d;puff(e.x,e.y,C.bad,6);
@@ -507,7 +511,7 @@ function world(dt){
  for(const b of B){b.x+=b.vx*dt;b.y+=b.vy*dt;if(blk(b.x,b.y,2))b.d=1;else if(Math.hypot(b.x-P.x,b.y-P.y)<12){b.d=1;hurt(b.k)}}
  B=B.filter(b=>!b.d);
  const G=decoy||P;
- for(const e of E.slice()){if(e.hp<=0)continue;const d=dist(e,G),a=Math.atan2(G.y-e.y,G.x-e.x);
+ for(const e of E.slice()){if(e.hp<=0)continue;if(e.gr>0){e.gr-=dt;continue}const d=dist(e,G),a=Math.atan2(G.y-e.y,G.x-e.x);
   if(e.k==='torretta'){e.t+=dt;if(e.t<1)e.a=a;if(e.t>=1.15){e.t=0;shoot(e,e.a,270)}}
   else if(e.k==='cacciatore'){
    e.t+=dt;if(e.t<.4){e.a=a;if(e.t>0)walk(e,a,50,dt)}
@@ -533,7 +537,7 @@ function step(dt){
  if(mode==='play'&&R.hp>0&&(D||rec>0||(!E.length&&zones.length)))world(dt);
  for(const f of F){f.t-=dt;if(f.vx){f.x+=f.vx*dt;f.y+=f.vy*dt}}F=F.filter(f=>f.t>0);
  if(mode==='play'){if(R.hp<=0){if(!F.length)over(cause)}
-  else if(!E.length&&!D&&!zones.length&&waves){waves--;B=[];alarm+=9;for(const k of ['drone','drone',R.f>4?'scudo':'torretta',...(R.f>3?['torretta','cacciatore']:[])]){let x,y,q=0;do{x=30+rnd(W-60);y=34+rnd(H-68)}while(q++<300&&(blk(x,y,20)||dist(P,{x,y})<130||E.some(e=>dist(e,{x,y})<45)));spawn(k,x,y);F.push({ring:34,x,y,t:.4,m:.4,c:C.bad})}F.push({txt:'Rinforzi',x:W/2,y:H/2,t:.9,m:.9})}
+  else if(!E.length&&!D&&!zones.length&&waves){waves--;B=[];alarm+=9;let wn=0;for(const k of ['drone','drone',R.f>4?'scudo':'torretta',...(R.f>3?['torretta','cacciatore']:[])]){const{x,y}=place('w'+wn++);spawn(k,x,y);E[E.length-1].gr=.45;F.push({ring:34,x,y,t:.4,m:.4,c:C.bad})}F.push({txt:'Rinforzi',x:W/2,y:H/2,t:.9,m:.9})}
   else if(!E.length&&!D&&!zones.length){B.length=0;clearT+=dt;if(clearT>.35)cleared()}}
 }
 function loop(t){
@@ -587,7 +591,8 @@ function draw(){
  for(const s of T){g.globalAlpha=Math.min(1,s.t);line(s.x,s.y,s.X,s.Y,C.me,3)}g.globalAlpha=1;
  if(decoy){g.globalAlpha=.55;runner(decoy.x,decoy.y,-Math.PI/2,C.win);g.globalAlpha=1}
  for(const z of zones){g.fillStyle='#ff4a7826';circ(z.x,z.y,52);g.fill();g.fillStyle='#ff4a7866';circ(z.x,z.y,52*Math.min(1,z.t/.3));g.fill();g.strokeStyle=C.bad;g.lineWidth=2;circ(z.x,z.y,52);g.stroke()}
- E.forEach(foe);
+ if(next&&alarm<4&&(R.daily||R.f<LAST)){g.setLineDash([4,5]);g.strokeStyle=C.bad;g.lineWidth=2;circ(next.x,next.y,15);g.stroke();g.setLineDash([])}
+ E.forEach(e=>{if(e.gr>0)g.globalAlpha=.55;foe(e);g.globalAlpha=1});
  if(aim&&!D){
   const p=plan(cast(aim.a,aim.l)),z=p[p.length-1],tm=p.len/SPEED+recT();
   g.setLineDash([7,6]);g.strokeStyle=C.me;g.lineWidth=2.5;g.beginPath();p.forEach(v=>g.lineTo(v[0],v[1]));g.stroke();g.setLineDash([]);
@@ -620,7 +625,7 @@ function over(why){
  if(R.daily){
   if(!won)(R.sq=R.sq||[]).push(0);const x={w:won?1:0,d:R.dn,hp:R.hp,sq:R.sq};
   if(!R.train&&!S.hist[R.day]){S.hist[R.day]=x;S.cr+=R.cr+(won?25:0);S.drun=null;save()}
-  return show(`<h2>${won?t('Torre ripulita'):t('Segnale perso')}</h2>${report(x,R.day,R.train)}${R.train?'':`<p>${t('Crediti portati al covo: {0}',R.cr+(won?25:0))}</p>`}<button data-s="train">${t('Rigioca per allenarti')}</button><button data-i="h">${t('Torna al covo')}</button>`)}
+  return show(`<h2>${won?t('Torre ripulita'):t('Segnale perso')}</h2>${report(x,R.day,R.train)}${R.train?'':`<p>${t('Crediti per la torre lunga: {0}',R.cr+(won?25:0))}</p>`}<button data-s="train">${t('Rigioca per allenarti')}</button><button data-i="h">${t('Torna al covo')}</button>`)}
  R.cr=Math.round(R.cr*(1+.25*(R.heat||0)));S.cr+=R.cr;S.runs++;S.best=Math.max(S.best,R.f);if(won)S.wins++;S.last=why;S.run=null;save();
  show(`<h2>${t(won?'La Sentinella è spenta':why==='uscita'?'Ti sei ritirato':'Segnale perso')}</h2><p>${t(won?'Hai raggiunto la cima della torre.':'Quello che hai raccolto resta tuo.')}</p><div>
  <div class="sum"><span>${t('Stanza raggiunta')}</span><b>${t('{0} di {1}',R.f,LAST)}</b></div><div class="sum"><span>${t('Nemici distrutti')}</span><b>${R.kills}</b></div><div class="sum"><span>${t('Crediti portati a casa')}</span><b>${R.cr}</b></div>
