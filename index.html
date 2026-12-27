@@ -58,8 +58,8 @@ button:disabled{opacity:.5;cursor:default}
 <style>
 #st{position:fixed;inset:0;background:var(--bg);overflow-y:auto;padding:16px;z-index:2}#st>div{max-width:440px;margin:auto;display:grid;gap:14px}
 #st p,.res p{color:var(--dim)}.res{text-align:center}.res b{display:block;font-size:34px;line-height:1.2;margin-top:6px}
-.bar{display:flex;gap:4px;justify-content:center;margin:8px 0}.bar i{flex:0 1 26px;height:14px;background:var(--line)}.bar .on{background:var(--me)}.bar .ko{background:var(--bad)}
-.sumup{display:grid;grid-template-columns:1fr auto;gap:4px 12px;text-align:left;font-size:15px;margin-top:10px}.sumup span{color:var(--dim)}.sumup b{display:inline;font-size:15px;margin:0;text-align:right;color:var(--win)}
+
+.sumup{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;font-size:15px}.sumup div{background:var(--pan);padding:8px 4px}.sumup b{font-size:26px;margin:0}.sumup em{display:block;font-style:normal;font-weight:700;color:var(--win)}.res .how{font-size:14px;margin-top:10px}
 .nums{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;font-size:14px;color:var(--dim)}.nums b{display:block;font-size:30px;line-height:1.2;color:var(--ink)}
 .dist{display:grid;grid-template-columns:72px 1fr;gap:5px 10px;font-size:14px;align-items:center}.dist i{display:block;font-style:normal;font-weight:700;text-align:right;padding:2px 8px;background:var(--line)}.dist .cur{background:var(--me);color:#062019}
 .next{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center;color:var(--dim)}.next b{display:block;font-size:22px;color:var(--ink)}
@@ -202,8 +202,6 @@ const LANG={en:{
   "Azzera i progressi": "Reset progress",
   "Tocca ancora per confermare": "Tap again to confirm",
   "{0} scatti": "{0} dashes",
-  "Fermato alla stanza {0}": "Stopped in room {0}",
-  "{0} scatti, integrità {1}/3": "{0} dashes, integrity {1}/3",
   "Allenamento: non conta nelle statistiche.": "Practice: it doesn't count in your stats.",
   "Torre n. {0}, {1}.": "Tower no. {0}, {1}.",
   "Non hai ancora giocato la torre di oggi.": "You haven't played today's tower yet.",
@@ -212,11 +210,13 @@ const LANG={en:{
   "Vinte di fila": "Win streak",
   "Record di fila": "Best streak",
   "Punti per partita": "Points per game",
+  "Stanze {0}/{1}, scatti {2}, integrità {3}/3": "Rooms {0}/{1}, dashes {2}, integrity {3}/3",
+  "Stanze": "Rooms",
+  "Scatti": "Dashes",
+  "Integrità": "Integrity",
+  "100 punti per stanza ripulita. Se finisci la torre, 50 per integrità rimasta e 10 per ogni scatto sotto {0}, contando tutte le stanze.": "100 points per room cleared. Finish the tower for 50 per integrity left and 10 for every dash under {0}, counting all rooms.",
   "{0} punti": "{0} points",
   "Record: {0} punti. Media: {1}.": "Best: {0} points. Average: {1}.",
-  "Stanze ripulite: {0}": "Rooms cleared: {0}",
-  "Integrità rimasta: {0}": "Integrity left: {0}",
-  "Scatti: {0}, sotto i {1} ne risparmi {2}": "Dashes: {0}, that is {2} under {1}",
   "Storico": "History",
   "persa": "lost",
   "Prossima torre tra": "Next tower in",
@@ -483,20 +483,17 @@ function stats(){
  for(const k of ks){const n=dayN(k);if(h[k].w){run=prev===n-1?run+1:1;best=Math.max(best,run);prev=n}else{run=0;prev=null}}
  if(prev!==null&&dayN(today())-prev>1)run=0;
  return{ks,n:ks.length,w:ks.filter(k=>h[k].w).length,run,best}}
-const cells=x=>Math.max(1,Math.min(10,Math.round(pts(x)/100)));
-const bar=x=>`<div class="bar" aria-hidden="true">${Array.from({length:10},(_,i)=>`<i class="${i<cells(x)?(x.w?'on':'ko'):''}"></i>`).join('')}</div>`;
 function shareText(k){const x=S.hist[k],own=self===top&&location.protocol==='https:';
- const n=cells(x);
- return `${t('Scatto nella torre')} ${dayN(k)}: ${t('{0} punti',pts(x))}\n${(x.w?'🟩':'🟥').repeat(n)+'⬛'.repeat(10-n)}\n${x.w?t('{0} scatti, integrità {1}/3',x.d,x.hp):t('Fermato alla stanza {0}',x.sq.length)}`+(own?'\n'+location.origin+location.pathname:'')}
+ return `${t('Scatto nella torre')} ${dayN(k)}\n${t('{0} punti',pts(x))}\n${t('Stanze {0}/{1}, scatti {2}, integrità {3}/3',x.sq.length,DLAST,x.d,x.hp)}`+(own?'\n'+location.origin+location.pathname:'')}
 const left=()=>{const n=new Date(),m=Math.max(1,Math.ceil((new Date(n.getFullYear(),n.getMonth(),n.getDate()+1)-n)/6e4));return `${Math.floor(m/60)} h ${m%60} min`};
 function report(x,k,train){
  const z=stats(),h=S.hist,all=z.ks.map(q=>pts(h[q])),cnt=BUCK.map(([a,b])=>all.filter(v=>v>=a&&v<=b).length),mx=Math.max(1,...cnt);
  const cur=x?BUCK.findIndex(([a,b])=>pts(x)>=a&&pts(x)<=b):-1,pp=x&&parts(x);
- return (x?`<div class="res"><b>${t('{0} punti',pts(x))}</b>${bar(x)}<p>${train?t('Allenamento: non conta nelle statistiche.'):t('Torre n. {0}, {1}.',dayN(k),nice(k))}</p><div class="sumup"><span>${t('Stanze ripulite: {0}',pp[0]/100)}</span><b>+${pp[0]}</b>${x.w?`<span>${t('Integrità rimasta: {0}',x.hp)}</span><b>+${pp[1]}</b><span>${t('Scatti: {0}, sotto i {1} ne risparmi {2}',x.d,PAR,pp[2]/10)}</span><b>+${pp[2]}</b>`:`<span>${t('Fermato alla stanza {0}',x.sq.length)}</span><b>+0</b>`}</div></div>`:`<p>${t('Non hai ancora giocato la torre di oggi.')}</p>`)
+ return (x?`<div class="res"><b>${t('{0} punti',pts(x))}</b><p>${train?t('Allenamento: non conta nelle statistiche.'):t('Torre n. {0}, {1}.',dayN(k),nice(k))}</p><div class="sumup">${[[x.sq.length+'/'+DLAST,'Stanze'],[x.d,'Scatti'],[x.hp+'/3','Integrità']].map(([v,l],i)=>`<div><b>${v}</b>${t(l)}<em>+${pp[[0,2,1][i]]}</em></div>`).join('')}</div><p class="how">${t('100 punti per stanza ripulita. Se finisci la torre, 50 per integrità rimasta e 10 per ogni scatto sotto {0}, contando tutte le stanze.',PAR)}</p></div>`:`<p>${t('Non hai ancora giocato la torre di oggi.')}</p>`)
+ +`<div class="next"><span>${t('Prossima torre tra')}<b class="left">${left()}</b></span>${S.hist[today()]?`<button class="go" data-s="share">${t('Condividi')}</button>`:''}</div><p class="msg" role="status"></p><textarea class="copy" readonly hidden aria-label="${t('Risultato da copiare')}"></textarea>`
  +`<div class="nums"><div><b>${z.n}</b>${t('Partite')}</div><div><b>${z.n?Math.round(100*z.w/z.n):0}%</b>${t('Vittorie')}</div><div><b>${z.run}</b>${t('Vinte di fila')}</div><div><b>${z.best}</b>${t('Record di fila')}</div></div>
  ${z.n?`<p>${t('Record: {0} punti. Media: {1}.',Math.max(...all),Math.round(all.reduce((a,b)=>a+b)/all.length))}</p>`:''}<h3>${t('Punti per partita')}</h3><div class="dist">${cnt.map((c,i)=>`<span>${/^\d/.test(BN[i])?BN[i]:t(BN[i])}</span><div><i class="${i===cur&&!train?'cur':''}" style="width:${8+92*c/mx}%">${c}</i></div>`).join('')}</div>`
- +(z.n?`<details><summary>${t('Storico')}</summary>${z.ks.slice(-30).reverse().map(q=>`<div class="old"><span>${nice(q)}</span><span>${h[q].w?t('{0} scatti',h[q].d):t('persa')}</span><b>${t('{0} punti',pts(h[q]))}</b></div>`).join('')}</details>`:'')
- +`<div class="next"><span>${t('Prossima torre tra')}<b class="left">${left()}</b></span>${S.hist[today()]?`<button class="go" data-s="share">${t('Condividi')}</button>`:''}</div><p class="msg" role="status"></p><textarea class="copy" readonly hidden aria-label="${t('Risultato da copiare')}"></textarea>`}
+ +(z.n?`<details><summary>${t('Storico')}</summary>${z.ks.slice(-30).reverse().map(q=>`<div class="old"><span>${nice(q)}</span><span>${h[q].w?t('{0} scatti',h[q].d):t('persa')}</span><b>${t('{0} punti',pts(h[q]))}</b></div>`).join('')}</details>`:'')}
 function panel(){const d=today(),x=S.hist[d];$('st').innerHTML=`<div><div class="cash"><h2>${t('Torre del giorno')}</h2><button data-s="x">${t('Chiudi')}</button></div>${report(x,d)}${x?`<button data-s="train">${t('Rigioca per allenarti')}</button>`:''}</div>`;$('st').hidden=false;$('st').scrollTop=0}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-s]');if(!b)return;const k=b.dataset.s;
  if(k==='x')$('st').hidden=true;
