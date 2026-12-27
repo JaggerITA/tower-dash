@@ -2,7 +2,7 @@
 <html lang="it"><head><meta charset="utf-8">
 <title>Scatto nella torre</title>
 <meta name="claude:search" content="Sfida quotidiana e gioco roguelite cyberpunk in verticale, da giocare con un pollice. Trascini per mirare e rilasci per scattare attraverso droni, torrette e guardie; il tempo scorre solo quando ti muovi. Ogni scatto si ferma dopo un nemico e indugiare fa scattare l'allarme. Ogni giorno una torre di tre stanze uguale per tutti, in italiano e inglese, con statistiche, storico e risultato da condividere come Wordle. Torre lunga di sette stanze, impianti temporanei, un covo con potenziamenti permanenti, armi e dialoghi. Fondo quasi nero con ciano, rosa e giallo.">
-<meta name="description" content="Una torre al giorno, uguale per tutti. Vince chi usa meno scatti. / One tower a day, the same for everyone. Fewest dashes wins.">
+<meta name="description" content="Una torre al giorno, uguale per tutti. Pochi scatti e pochi danni: vince chi fa più punti. / One tower a day, the same for everyone. Few dashes, little damage: highest score wins.">
 <meta name="theme-color" content="#0f0a14">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -58,11 +58,12 @@ button:disabled{opacity:.5;cursor:default}
 <style>
 #st{position:fixed;inset:0;background:var(--bg);overflow-y:auto;padding:16px;z-index:2}#st>div{max-width:440px;margin:auto;display:grid;gap:14px}
 #st p,.res p{color:var(--dim)}.res{text-align:center}.res b{display:block;font-size:34px;line-height:1.2;margin-top:6px}
-.q0,.q1,.q2,.q3{display:inline-block;width:26px;height:26px;margin:0 3px;background:var(--bad)}.q1{background:var(--win)}.q2{background:var(--me)}.q3{background:var(--line)}
+.bar{display:flex;gap:4px;justify-content:center;margin:8px 0}.bar i{flex:0 1 26px;height:14px;background:var(--line)}.bar .on{background:var(--me)}.bar .ko{background:var(--bad)}
+.sumup{display:grid;grid-template-columns:1fr auto;gap:4px 12px;text-align:left;font-size:15px;margin-top:10px}.sumup span{color:var(--dim)}.sumup b{display:inline;font-size:15px;margin:0;text-align:right;color:var(--win)}
 .nums{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;font-size:14px;color:var(--dim)}.nums b{display:block;font-size:30px;line-height:1.2;color:var(--ink)}
 .dist{display:grid;grid-template-columns:72px 1fr;gap:5px 10px;font-size:14px;align-items:center}.dist i{display:block;font-style:normal;font-weight:700;text-align:right;padding:2px 8px;background:var(--line)}.dist .cur{background:var(--me);color:#062019}
 .next{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center;color:var(--dim)}.next b{display:block;font-size:22px;color:var(--ink)}
-summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--me)}.old{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.old i{width:14px;height:14px;margin:0 1px}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--me)}.old{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
 .msg:empty{display:none}.copy{width:100%;height:92px;font:16px/1.4 inherit;background:var(--pan);color:var(--ink);border:1px solid var(--line);padding:8px}
 .foot{display:grid;grid-template-columns:1.5fr 1fr;gap:10px}.foot button{width:100%;max-width:none!important;margin:0}
 @media(min-width:560px){.foot{padding-inline:calc(50vw - 264px)}}
@@ -189,10 +190,10 @@ const LANG={en:{
   "Meno allerta": "Lower alert",
   "Più allerta": "Raise alert",
   "Torre del giorno n. {0}": "Daily tower no. {0}",
-  "Fatta in {0} scatti. Prossima a mezzanotte.": "Done in {0} dashes. Next one at midnight.",
+  "Fatta con {0} punti. Prossima a mezzanotte.": "Done with {0} points. Next one at midnight.",
   "Oggi ti hanno fermato. Prossima a mezzanotte.": "They stopped you today. Next one at midnight.",
   "In corso: {0} scatti finora.": "In progress: {0} dashes so far.",
-  "Tre stanze uguali per tutti. Un tentativo, meno scatti possibili.": "Three rooms, the same for everyone. One try, as few dashes as you can.",
+  "Tre stanze uguali per tutti, un tentativo. Meno scatti e meno danni, più punti.": "Three rooms, the same for everyone, one try. Fewer dashes and less damage, more points.",
   "Risultato di oggi": "Today's result",
   "Riprendi, stanza {0}": "Resume, room {0}",
   "Torre del giorno": "Daily tower",
@@ -204,14 +205,18 @@ const LANG={en:{
   "Fermato alla stanza {0}": "Stopped in room {0}",
   "{0} scatti, integrità {1}/3": "{0} dashes, integrity {1}/3",
   "Allenamento: non conta nelle statistiche.": "Practice: it doesn't count in your stats.",
-  "Torre n. {0}, {1}. Integrità {2} su 3.": "Tower no. {0}, {1}. Integrity {2} of 3.",
   "Torre n. {0}, {1}.": "Tower no. {0}, {1}.",
   "Non hai ancora giocato la torre di oggi.": "You haven't played today's tower yet.",
   "Partite": "Played",
   "Vittorie": "Wins",
   "Vinte di fila": "Win streak",
   "Record di fila": "Best streak",
-  "Scatti per vittoria": "Dashes per win",
+  "Punti per partita": "Points per game",
+  "{0} punti": "{0} points",
+  "Record: {0} punti. Media: {1}.": "Best: {0} points. Average: {1}.",
+  "Stanze ripulite: {0}": "Rooms cleared: {0}",
+  "Integrità rimasta: {0}": "Integrity left: {0}",
+  "Scatti: {0}, sotto i {1} ne risparmi {2}": "Dashes: {0}, that is {2} under {1}",
   "Storico": "History",
   "persa": "lost",
   "Prossima torre tra": "Next tower in",
@@ -221,8 +226,8 @@ const LANG={en:{
   "Rigioca per allenarti": "Replay for practice",
   "Risultato copiato: incollalo dove vuoi.": "Result copied: paste it anywhere.",
   "Copia il testo qui sotto.": "Copy the text below.",
-  "fino a 24": "up to 24",
-  "oltre 50": "over 50",
+  "sotto 400": "below 400",
+  "da 1000": "1000 and up",
   "Integrità {0} di {1}": "Integrity {0} of {1}",
   "Stanza {0}/{1}": "Room {0}/{1}",
   "Allarme tra {0}": "Alarm in {0}",
@@ -325,7 +330,10 @@ const last=()=>R.daily?DLAST:LAST,lv=()=>R.daily?R.f+1:R.f,U=k=>R.daily?0:S.up[k
 let dayTest=null;
 const today=()=>{if(dayTest)return dayTest;const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const dayN=k=>{const[y,m,d]=k.split('-');return Math.round((Date.UTC(y,m-1,d)-Date.UTC(2026,11,27))/864e5)+1};
-const BUCK=[[0,24],[25,29],[30,34],[35,40],[41,50],[51,9999]],BN=['fino a 24','25-29','30-34','35-40','41-50','oltre 50'];
+/* punteggio del giorno: 100 per stanza ripulita; se finisci la torre, 50 per integrità rimasta e 10 per ogni scatto sotto 75.
+   Un danno vale quindi cinque scatti, e chi arriva in fondo batte sempre chi si ferma prima. */
+const PAR=75,parts=x=>{const n=x.sq.filter(v=>v>0).length;return[n*100,x.w?x.hp*50:0,x.w?Math.max(0,PAR-x.d)*10:0]},pts=x=>parts(x).reduce((a,b)=>a+b);
+const BUCK=[[0,399],[400,549],[550,699],[700,849],[850,999],[1000,9999]],BN=['sotto 400','400-549','550-699','700-849','850-999','da 1000'];
 const LAY=[
  [[70,200,60,34],[230,200,60,34],[150,330,60,34]],
  [[150,150,60,120],[50,330,70,30],[240,330,70,30]],
@@ -450,7 +458,7 @@ function hub(){
  const hm=Math.min(5,S.wins);S.heat=Math.min(S.heat,hm);$('heat').innerHTML=hm?`<div class="row"><div><h3>${t('Allerta della torre: {0}',S.heat)}</h3><p>${t('Ogni livello: nemici 10% più rapidi, un drone in più per stanza, +25% crediti. Vinci per sbloccarne altri.')}</p></div><div class="pm"><button data-h="-1" aria-label="${t('Meno allerta')}" ${S.heat?'':'disabled'}>−</button><button data-h="1" aria-label="${t('Più allerta')}" ${S.heat<hm?'':'disabled'}>+</button></div></div>`:'';
  const d=today(),x=S.hist[d];if(S.drun&&S.drun.day!==d)S.drun=null;
  $('dt').textContent=t('Torre del giorno n. {0}',dayN(d));
- $('ds').textContent=x?(x.w?t('Fatta in {0} scatti. Prossima a mezzanotte.',x.d):t('Oggi ti hanno fermato. Prossima a mezzanotte.')):S.drun?t('In corso: {0} scatti finora.',S.drun.dn):t('Tre stanze uguali per tutti. Un tentativo, meno scatti possibili.');
+ $('ds').textContent=x?(x.w?t('Fatta con {0} punti. Prossima a mezzanotte.',pts(x)):t('Oggi ti hanno fermato. Prossima a mezzanotte.')):S.drun?t('In corso: {0} scatti finora.',S.drun.dn):t('Tre stanze uguali per tutti, un tentativo. Meno scatti e meno danni, più punti.');
  $('daily').textContent=x?t('Risultato di oggi'):S.drun?t('Riprendi, stanza {0}',S.drun.f):t('Torre del giorno');
  $('start').textContent=S.run?t('Lunga: stanza {0}',S.run.f):t('Torre lunga');$('zero').textContent=t('Azzera i progressi');$('zero').dataset.ok='';
 }
@@ -475,17 +483,19 @@ function stats(){
  for(const k of ks){const n=dayN(k);if(h[k].w){run=prev===n-1?run+1:1;best=Math.max(best,run);prev=n}else{run=0;prev=null}}
  if(prev!==null&&dayN(today())-prev>1)run=0;
  return{ks,n:ks.length,w:ks.filter(k=>h[k].w).length,run,best}}
-const squares=x=>Array.from({length:DLAST},(_,i)=>`<i class="q${x.sq[i]==null?3:x.sq[i]}"></i>`).join('');
+const cells=x=>Math.max(1,Math.min(10,Math.round(pts(x)/100)));
+const bar=x=>`<div class="bar" aria-hidden="true">${Array.from({length:10},(_,i)=>`<i class="${i<cells(x)?(x.w?'on':'ko'):''}"></i>`).join('')}</div>`;
 function shareText(k){const x=S.hist[k],own=self===top&&location.protocol==='https:';
- return `${t('Scatto nella torre')} ${dayN(k)}\n${Array.from({length:DLAST},(_,i)=>['🟥','🟨','🟩','⬛'][x.sq[i]==null?3:x.sq[i]]).join('')} ${x.w?t('{0} scatti, integrità {1}/3',x.d,x.hp):t('Fermato alla stanza {0}',x.sq.length)}`+(own?'\n'+location.origin+location.pathname:'')}
+ const n=cells(x);
+ return `${t('Scatto nella torre')} ${dayN(k)}: ${t('{0} punti',pts(x))}\n${(x.w?'🟩':'🟥').repeat(n)+'⬛'.repeat(10-n)}\n${x.w?t('{0} scatti, integrità {1}/3',x.d,x.hp):t('Fermato alla stanza {0}',x.sq.length)}`+(own?'\n'+location.origin+location.pathname:'')}
 const left=()=>{const n=new Date(),m=Math.max(1,Math.ceil((new Date(n.getFullYear(),n.getMonth(),n.getDate()+1)-n)/6e4));return `${Math.floor(m/60)} h ${m%60} min`};
 function report(x,k,train){
- const z=stats(),h=S.hist,cnt=BUCK.map(([a,b])=>z.ks.filter(q=>h[q].w&&h[q].d>=a&&h[q].d<=b).length),mx=Math.max(1,...cnt);
- const cur=x&&x.w?BUCK.findIndex(([a,b])=>x.d>=a&&x.d<=b):-1;
- return (x?`<div class="res"><div>${squares(x)}</div><b>${x.w?t('{0} scatti',x.d):t('Fermato alla stanza {0}',x.sq.length)}</b><p>${train?t('Allenamento: non conta nelle statistiche.'):x.w?t('Torre n. {0}, {1}. Integrità {2} su 3.',dayN(k),nice(k),x.hp):t('Torre n. {0}, {1}.',dayN(k),nice(k))}</p></div>`:`<p>${t('Non hai ancora giocato la torre di oggi.')}</p>`)
+ const z=stats(),h=S.hist,all=z.ks.map(q=>pts(h[q])),cnt=BUCK.map(([a,b])=>all.filter(v=>v>=a&&v<=b).length),mx=Math.max(1,...cnt);
+ const cur=x?BUCK.findIndex(([a,b])=>pts(x)>=a&&pts(x)<=b):-1,pp=x&&parts(x);
+ return (x?`<div class="res"><b>${t('{0} punti',pts(x))}</b>${bar(x)}<p>${train?t('Allenamento: non conta nelle statistiche.'):t('Torre n. {0}, {1}.',dayN(k),nice(k))}</p><div class="sumup"><span>${t('Stanze ripulite: {0}',pp[0]/100)}</span><b>+${pp[0]}</b>${x.w?`<span>${t('Integrità rimasta: {0}',x.hp)}</span><b>+${pp[1]}</b><span>${t('Scatti: {0}, sotto i {1} ne risparmi {2}',x.d,PAR,pp[2]/10)}</span><b>+${pp[2]}</b>`:`<span>${t('Fermato alla stanza {0}',x.sq.length)}</span><b>+0</b>`}</div></div>`:`<p>${t('Non hai ancora giocato la torre di oggi.')}</p>`)
  +`<div class="nums"><div><b>${z.n}</b>${t('Partite')}</div><div><b>${z.n?Math.round(100*z.w/z.n):0}%</b>${t('Vittorie')}</div><div><b>${z.run}</b>${t('Vinte di fila')}</div><div><b>${z.best}</b>${t('Record di fila')}</div></div>
- <h3>${t('Scatti per vittoria')}</h3><div class="dist">${cnt.map((c,i)=>`<span>${/^\d/.test(BN[i])?BN[i]:t(BN[i])}</span><div><i class="${i===cur&&!train?'cur':''}" style="width:${8+92*c/mx}%">${c}</i></div>`).join('')}</div>`
- +(z.n?`<details><summary>${t('Storico')}</summary>${z.ks.slice(-30).reverse().map(q=>`<div class="old"><span>${nice(q)}</span><span>${squares(h[q])}</span><b>${h[q].w?t('{0} scatti',h[q].d):t('persa')}</b></div>`).join('')}</details>`:'')
+ ${z.n?`<p>${t('Record: {0} punti. Media: {1}.',Math.max(...all),Math.round(all.reduce((a,b)=>a+b)/all.length))}</p>`:''}<h3>${t('Punti per partita')}</h3><div class="dist">${cnt.map((c,i)=>`<span>${/^\d/.test(BN[i])?BN[i]:t(BN[i])}</span><div><i class="${i===cur&&!train?'cur':''}" style="width:${8+92*c/mx}%">${c}</i></div>`).join('')}</div>`
+ +(z.n?`<details><summary>${t('Storico')}</summary>${z.ks.slice(-30).reverse().map(q=>`<div class="old"><span>${nice(q)}</span><span>${h[q].w?t('{0} scatti',h[q].d):t('persa')}</span><b>${t('{0} punti',pts(h[q]))}</b></div>`).join('')}</details>`:'')
  +`<div class="next"><span>${t('Prossima torre tra')}<b class="left">${left()}</b></span>${S.hist[today()]?`<button class="go" data-s="share">${t('Condividi')}</button>`:''}</div><p class="msg" role="status"></p><textarea class="copy" readonly hidden aria-label="${t('Risultato da copiare')}"></textarea>`}
 function panel(){const d=today(),x=S.hist[d];$('st').innerHTML=`<div><div class="cash"><h2>${t('Torre del giorno')}</h2><button data-s="x">${t('Chiudi')}</button></div>${report(x,d)}${x?`<button data-s="train">${t('Rigioca per allenarti')}</button>`:''}</div>`;$('st').hidden=false;$('st').scrollTop=0}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-s]');if(!b)return;const k=b.dataset.s;
@@ -724,7 +734,7 @@ document.addEventListener('visibilitychange',()=>{t0=performance.now()});
 window.claude?.hot?.snapshot?.(()=>({S}));
 const boot=d=>{load();if(d&&d.S&&d.S.up)S={...fresh(),...d.S};hub()};
 if(window.claude?.hot?.ready)window.claude.hot.ready(boot);else boot(window.claude?.hot?.data);
-window.scatto={song,FXD,LEN,get audio(){return{ac,bufs,layer,mood}},sfx,missing,genMap,LANG,TALE,CAUSE,t,seed(x){rng=seeded(x)},LAY,set day(v){dayTest=v;hub()},shareText,stats,hub,plan,get s(){return{zones,S,R,P,E,B,D,rec,mode,obs}},dash,step,cast,range,parry,recT,at,seg}; // per prove automatiche
+window.scatto={pts,song,FXD,LEN,get audio(){return{ac,bufs,layer,mood}},sfx,missing,genMap,LANG,TALE,CAUSE,t,seed(x){rng=seeded(x)},LAY,set day(v){dayTest=v;hub()},shareText,stats,hub,plan,get s(){return{zones,S,R,P,E,B,D,rec,mode,obs}},dash,step,cast,range,parry,recT,at,seg}; // per prove automatiche
 }
 </script>
 </body></html>
