@@ -39,6 +39,7 @@ button:disabled{opacity:.5;cursor:default}
 .row button{min-width:104px}.row button.sel{border-color:var(--me);color:var(--me)}
 .cash{display:flex;justify-content:space-between;align-items:baseline}.cash b{color:var(--win);font-size:22px}
 .row .pm{display:flex;gap:6px}.row .pm button{min-width:44px;font-size:20px}
+#ah{margin-top:20px}#aud{margin-top:10px}[aria-pressed=false]{color:var(--dim)}
 #zero{margin:20px 0 24px;color:var(--dim);background:none}
 .foot{padding:10px 16px 14px;background:var(--bg);border-top:1px solid var(--line)}.foot button{display:block;max-width:528px;margin:auto}
 </style>
@@ -50,7 +51,7 @@ button:disabled{opacity:.5;cursor:default}
   <section class="sec" id="talk" data-a="Dialoghi"></section>
   <section class="sec"><div class="cash"><h2 data-t="Il covo">Il covo</h2><b id="cr"></b></div><p id="solo" data-t="Crediti, potenziamenti e armi valgono solo nella torre lunga. Nella torre del giorno partite tutti uguali."></p><div id="ups"></div></section>
   <section class="sec"><h2 data-t="Arma">Arma</h2><div id="wps"></div>
-   <div id="heat"></div><button id="zero">Azzera i progressi</button></section>
+   <div id="heat"></div><h2 id="ah" data-t="Audio">Audio</h2><div id="aud"></div><button id="zero">Azzera i progressi</button></section>
  </div>
  <div class="foot"><button class="go" id="daily">Torre del giorno</button><button id="start">Torre lunga</button></div>
 </main>
@@ -78,7 +79,7 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var
 #stage{flex:1;position:relative;display:grid;place-items:center;min-height:0}
 canvas{display:block;touch-action:none;user-select:none;-webkit-user-select:none}
 #low{padding:6px 12px 10px;min-height:52px;font-size:14px;color:var(--dim);display:flex;justify-content:space-between;gap:12px}
-#chips{color:var(--ink)}#sv{white-space:nowrap}
+#chips{color:var(--ink)}#sv{flex:0 0 34%;text-align:right}
 #ov{position:absolute;inset:0;background:#0f0a14ee;overflow-y:auto;padding:16px;display:flex}
 #ov>div{margin:auto;width:100%;max-width:400px;display:grid;gap:12px}
 #ov p{color:var(--dim)}
@@ -115,6 +116,12 @@ const LANG={en:{
   "Statistiche": "Stats",
   "Dialoghi": "Dialogue",
   "Il covo": "The hideout",
+  "Audio": "Sound",
+  "Scatti: {0}": "Dashes: {0}",
+  "Musica: sì": "Music: on",
+  "Musica: no": "Music: off",
+  "Effetti: sì": "Effects: on",
+  "Effetti: no": "Effects: off",
   "Crediti, potenziamenti e armi valgono solo nella torre lunga. Nella torre del giorno partite tutti uguali.": "Credits, upgrades and weapons only count in the long tower. In the daily tower everyone starts equal.",
   "Arma": "Weapon",
   "Esci": "Leave",
@@ -355,10 +362,72 @@ const FACE={
  k:'<path d="M6 56c2-14 42-14 44 0z" fill="#33263f"/><path d="M17 16h22v16l-11 10-11-10z" fill="#eac3a6"/><path d="M12 22 40 6l6 26-8-10-24 8z" fill="#ff4a78"/><path d="M19 26h7M31 26h7" stroke="#0f0a14" stroke-width="3"/>'};
 
 /* ---------- salvataggio ---------- */
-const fresh=()=>({cr:0,runs:0,wins:0,best:0,up:{hp:0,range:0,nerve:0,roll:0},own:['lama'],wp:'lama',last:null,run:null,heat:0,hist:{},drun:null,lang:null});
+const fresh=()=>({cr:0,runs:0,wins:0,best:0,up:{hp:0,range:0,nerve:0,roll:0},own:['lama'],wp:'lama',last:null,run:null,heat:0,hist:{},drun:null,lang:null,mus:1,sfx:1});
 let S=fresh();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const load=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.up)S={...fresh(),...s}}catch(e){}};
+
+/* ---------- audio: nessun file, tutto calcolato sul telefono ----------
+   Musica ed effetti vengono scritti una volta in memoria e poi solo riprodotti: costa meno che sintetizzarli dal vivo.
+   Due strati sincronizzati: "base" sempre, "ritmo" che sale quando scatti. */
+const SR=22050,STEP=3308,BARS=8,LEN=STEP*16*BARS,hz=n=>440*2**((n-69)/12);
+const FXD={ // durata in secondi, funzione(t, avanzamento 0-1, rumore)
+ dash:[.2,(t,k,n)=>n*(1-k)*Math.min(1,t*60)*.5+Math.sin(TAU*(260*t+900*t*t))*(1-k)*.25],
+ hit:[.09,(t,k,n)=>(Math.sin(TAU*(420*t-900*t*t))*.6+n*.3)*(1-k)**2],
+ kill:[.24,(t,k,n)=>(Math.sign(Math.sin(TAU*(620*t-1100*t*t)))*.28+n*.4*(1-k)**3)*(1-k)**2],
+ parry:[.26,(t,k)=>(Math.sin(TAU*1870*t)+Math.sin(TAU*2790*t)*.7+Math.sin(TAU*4130*t)*.4)*.3*(1-k)**3],
+ hurt:[.34,(t,k,n)=>(Math.sin(TAU*(190*t-190*t*t))*.9+n*.25)*(1-k)**2],
+ shoot:[.1,(t,k)=>Math.sin(TAU*(1100*t-3800*t*t))*.45*(1-k)**2],
+ boom:[.45,(t,k,n)=>(n*.6+Math.sin(TAU*(150*t-110*t*t))*.5)*(1-k)**3],
+ alarm:[.42,(t,k)=>Math.sign(Math.sin(TAU*(k<.5?622:466)*t))*.22*Math.min(1,(1-k)*8)*Math.min(1,t*90)],
+ pick:[.2,(t,k)=>(Math.sin(TAU*659*t)*(k<.4)+Math.sin(TAU*988*t)*(k>=.4))*.45*(1-k)*Math.min(1,t*200)],
+ ui:[.045,(t,k)=>Math.sin(TAU*880*t)*.3*(1-k)**2]};
+const JIN={clear:[[69,0],[72,.09],[76,.18],[81,.27]],win:[[69,0],[72,.13],[76,.26],[81,.39],[84,.52],[88,.65]],lose:[[64,0],[60,.2],[57,.4],[45,.6]]};
+let ac=null,master,musG,fxG,layer=null,bufs={},mood=null,sleepT=0,fxT={},rendering=false;
+function fxBuffers(){
+ const put=(k,a)=>{const b=ac.createBuffer(1,a.length,SR);b.getChannelData(0).set(a);bufs[k]=b};
+ for(const k in FXD){const[d,f]=FXD[k],n=Math.floor(d*SR),a=new Float32Array(n);let lp=0;for(let i=0;i<n;i++){lp+=.45*(Math.random()*2-1-lp);a[i]=f(i/SR,i/n,lp*1.8)*.8*Math.min(1,(n-i)/60)}put(k,a)}
+ for(const k in JIN){const N=JIN[k],n=Math.floor((N[N.length-1][1]+.5)*SR),a=new Float32Array(n);for(const[m,at]of N)for(let i=0,o=Math.floor(at*SR);i+o<n;i++){const t=i/SR;a[i+o]+=(Math.sin(TAU*hz(m)*t)+.35*Math.sin(TAU*2*hz(m)*t))*.3*Math.exp(-7*t)*Math.min(1,t*150)*Math.min(1,(n-i-o)/200)}put(k,a)}}
+/* il brano: 8 battute in la minore, 19 secondi, code riportate all'inizio per un giro senza stacco */
+function* song(base,beat){
+ const add=(b,at,dur,f,v,{cut=1,atk=.01,dec=3,sq=0}={})=>{const n=Math.floor(dur*SR),o=Math.floor(at*STEP);let ph=(at*.37)%1,lp=0;const w=f/SR;
+  for(let i=0;i<n;i++){ph+=w;if(ph>=1)ph--;const x=sq?(ph<.5?1:-1):2*ph-1,t=i/SR;lp+=cut*(x-lp);b[(o+i)%LEN]+=lp*v*Math.min(1,t/atk)*Math.exp(-dec*t)*Math.min(1,(n-i)/400)}};
+ const CH=[[45,57,60,64],[45,57,60,64],[41,57,60,65],[43,55,59,62],[45,57,60,64],[45,57,60,67],[38,57,62,65],[40,56,59,64]];
+ const MEL=[[0,76],[6,72],[12,71],[32,69],[38,72],[44,77],[52,74],[64,76],[70,72],[76,71],[84,79],[96,77],[102,74],[108,69],[114,71],[122,68]];
+ for(let b=0;b<BARS;b++){const c=CH[b],o=b*16;
+  for(const m of c.slice(1))for(const d of[.997,1.003]){add(base,o,2.6,hz(m)*d,.17,{cut:.16,atk:.5,dec:.35});yield}
+  for(const i of[0,3,6,8,11,14]){add(base,o+i,.3,hz(c[0]),.24,{cut:.2,dec:7});yield}
+  for(let i=0;i<16;i++){add(beat,o+i,.16,hz(c[1+(i*(b%2?2:1))%3]+12),.26,{cut:.45,dec:16,sq:1});if(i%4===3)yield}
+  for(let q=0;q<16;q+=4){const s=Math.floor((o+q)*STEP);for(let i=0;i<3800;i++){const t=i/SR;beat[(s+i)%LEN]+=Math.sin(TAU*(48*t+5.5*(1-Math.exp(-28*t))))*.42*Math.exp(-13*t)}
+   const h=Math.floor((o+q+2)*STEP);let p=0;for(let i=0;i<900;i++){const n=Math.random()*2-1;beat[(h+i)%LEN]+=(n-p)*.13*Math.exp(-i/210);p=n}yield}}
+ for(const[a,m]of MEL)for(const[e,v]of[[0,.3],[3,.14],[6,.07]]){add(base,a+e,.7,hz(m),v,{cut:.38,dec:5});yield}
+ for(const b of[base,beat]){let mx=0;for(const x of b)mx=Math.max(mx,Math.abs(x));for(let i=0;i<LEN;i++)b[i]*=.8/mx;yield}}
+function renderSong(){
+ if(bufs.base||rendering)return;rendering=true;const a=new Float32Array(LEN),b=new Float32Array(LEN),it=song(a,b);
+ const slice=()=>{const t=performance.now();while(performance.now()-t<6)if(it.next().done){for(const[k,v]of[['base',a],['beat',b]]){const q=ac.createBuffer(1,LEN,SR);q.getChannelData(0).set(v);bufs[k]=q}rendering=false;playSong();return}setTimeout(slice,12)};slice()}
+function playSong(){
+ if(!ac||!S.mus||!mood||!bufs.base||layer)return;const t=ac.currentTime+.05;layer={};
+ for(const k of['base','beat']){const n=ac.createBufferSource(),v=ac.createGain();n.buffer=bufs[k];n.loop=true;v.gain.value=0;n.connect(v).connect(musG);n.start(t);layer[k]={n,v}}setMood(mood)}
+function stopSong(){if(layer){for(const k in layer)layer[k].n.stop();layer=null}}
+function setMood(m){mood=m;if(!layer)return playSong();const t=ac.currentTime,h=m==='hub',rate=h?.89:1+.018*((R?R.f:1)-1);
+ for(const k in layer)layer[k].n.playbackRate.setTargetAtTime(rate,t,.3);
+ const b=layer.beat.v.gain;b.cancelScheduledValues(t);b.setTargetAtTime(m==='room'?.2:0,t,.5);layer.base.v.gain.setTargetAtTime(h?.75:1,t,.5)}
+function pulse(){if(!layer)return;const t=ac.currentTime,b=layer.beat.v.gain;b.cancelScheduledValues(t);b.setTargetAtTime(.95,t,.04);b.setTargetAtTime(.2,t+.9,.8)}
+function sfx(k,v=1,rate=1){if(!ac||!S.sfx||!bufs[k]||document.hidden)return;const t=ac.currentTime;if(t-(fxT[k]??-1)<.045)return;fxT[k]=t;nap();const n=ac.createBufferSource(),q=ac.createGain();n.buffer=bufs[k];n.playbackRate.value=rate;q.gain.value=v;n.connect(q).connect(fxG);n.start()}
+/* si spegne da solo dopo un minuto senza tocchi, o quando la pagina è nascosta */
+function nap(){clearTimeout(sleepT);sleepT=setTimeout(()=>ac&&ac.suspend(),S.mus?60000:8000)}
+function wakeAudio(){
+ if(!S.mus&&!S.sfx)return;
+ if(!ac){const X=window.AudioContext||window.webkitAudioContext;if(!X)return;try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){}
+  try{ac=new X({latencyHint:'interactive'})}catch(e){return}
+  master=ac.createDynamicsCompressor();master.connect(ac.destination);musG=ac.createGain();musG.gain.value=.3;musG.connect(master);fxG=ac.createGain();fxG.gain.value=.5;fxG.connect(master);fxBuffers()}
+ if(ac.state!=='running')ac.resume().catch(()=>{});nap();if(S.mus)renderSong();playSong()}
+for(const e of['pointerdown','pointerup','keydown'])addEventListener(e,wakeAudio,true);
+document.addEventListener('visibilitychange',()=>{if(ac){if(document.hidden)ac.suspend();else if(S.mus)wakeAudio()}});
+const audioRow=()=>`<div class="two">${[['mus','Musica'],['sfx','Effetti']].map(([k,n])=>`<button data-au="${k}" aria-pressed="${!!S[k]}">${t(n+(S[k]?': sì':': no'))}</button>`).join('')}</div>`;
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.au;
+ if(k){S[k]=S[k]?0:1;save();document.querySelectorAll('[data-au]').forEach(x=>{const q=x.dataset.au;x.textContent=t((q==='mus'?'Musica':'Effetti')+(S[q]?': sì':': no'));x.setAttribute('aria-pressed',!!S[q])});if(k==='mus'&&!S.mus)stopSong();wakeAudio()}
+ if(!b.dataset.i||b.dataset.i.length<2)sfx('ui')},true);
 
 /* ---------- covo ---------- */
 function tower(){
@@ -372,7 +441,7 @@ function tower(){
 }
 const say=([w,x])=>`<div class="say"><svg viewBox="0 0 56 56" aria-hidden="true">${FACE[w]}</svg><div><b>${t(WHO[w])}</b><p>${t(x)}</p></div></div>`;
 function hub(){
- $('game').hidden=true;$('hub').hidden=false;setLang();tower();
+ $('game').hidden=true;$('hub').hidden=false;setLang();setMood('hub');$('aud').innerHTML=audioRow();tower();
  $('best').textContent=S.runs?t('Piano migliore: {0} di {1}. Incursioni: {2}.',S.best,LAST,S.runs):t('Sette piani, un pollice. Il tempo scorre solo quando ti muovi.');
  $('talk').innerHTML=(S.last?say(CAUSE[S.last]):'')+say(TALE[Math.min(S.runs,TALE.length-1)]);
  $('cr').textContent=t('{0} crediti',S.cr);
@@ -387,10 +456,10 @@ function hub(){
 }
 $('hub').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
- if(b.dataset.up){const k=b.dataset.up,c=UPS[k].c[S.up[k]];if(c<=S.cr){S.cr-=c;S.up[k]++;save();hub()}}
+ if(b.dataset.up){const k=b.dataset.up,c=UPS[k].c[S.up[k]];if(c<=S.cr){S.cr-=c;S.up[k]++;sfx('pick');save();hub()}}
  else if(b.dataset.wp){const k=b.dataset.wp;if(!S.own.includes(k)){if(WPS[k].c>S.cr)return;S.cr-=WPS[k].c;S.own.push(k)}S.wp=k;save();hub()}
  else if(b.dataset.h){S.heat+=+b.dataset.h;save();hub()}
- else if(b.id==='zero'){if(b.dataset.ok){S={...fresh(),lang:S.lang};save();hub()}else{b.dataset.ok=1;b.textContent=t('Tocca ancora per confermare')}}
+ else if(b.id==='zero'){if(b.dataset.ok){S={...fresh(),lang:S.lang,mus:S.mus,sfx:S.sfx};save();hub()}else{b.dataset.ok=1;b.textContent=t('Tocca ancora per confermare')}}
  else if(b.id==='lang'){S.lang=lang==='it'?'en':'it';save();hub()}
  else if(b.id==='stats')panel();
  else if(b.id==='daily'){const d=today();if(S.hist[d]&&!S.drun)return panel();if(!S.drun||S.drun.day!==d)S.drun=dnew(d,0);R=S.drun;enter()}
@@ -444,7 +513,7 @@ function room(){
  const add=(k,n)=>{for(let i=0;i<n;i++){let x,y,q=0;do{x=30+rnd(W-60);y=34+rnd(H-230);q++}while(q<200&&(blk(x,y,20)||E.some(e=>dist(e,{x,y})<52)));spawn(k,x,y)}};
  if(c[3])spawn('sentinella',W/2,130);
  add('drone',c[0]);add('torretta',c[1]);add('scudo',c[2]);add('cacciatore',c[4]||0);add('volatile',c[5]||0);add('drone',R.heat||0);R.hp=Math.min(R.hp,maxHp());alarm=8+Math.round(E.length*1.6);zones=[];
- waves=R.daily?+(R.f===DLAST):+(R.f>1&&R.f<LAST);next=place('a0');mode='play';$('ov').hidden=true;hudUp();size();t0=performance.now();
+ waves=R.daily?+(R.f===DLAST):+(R.f>1&&R.f<LAST);next=place('a0');mode='play';setMood('room');$('ov').hidden=true;hudUp();size();t0=performance.now();
 }
 /* rinforzi e allarmi: posto fisso, uguale per tutti nella torre del giorno. Appena arrivati restano fermi un attimo */
 function place(k){if(R.daily)rng=seeded(GEN+'/'+R.day+'/'+R.f+'/'+k);let x,y,q=0;do{x=30+rnd(W-60);y=34+rnd(H-68)}while(q++<300&&blk(x,y,20));return{x,y}}
@@ -454,7 +523,7 @@ function spawn(k,x,y){
 }
 function hudUp(){
  $('hp').innerHTML=Array.from({length:maxHp()},(_,i)=>`<i class="${i<R.hp?'on':''}"></i>`).join('');$('hp').setAttribute('aria-label',t('Integrità {0} di {1}',R.hp,maxHp()));
- $('rm').innerHTML=t('Stanza {0}/{1}',R.f,last())+(R.daily||R.f<LAST?`<small class="${alarm<4?'hot':''}">${t('Allarme tra {0}',alarm)}</small>`:'');$('gcr').textContent=R.daily?t('{0} scatti',R.dn||0):R.cr+' cr';
+ $('rm').innerHTML=t('Stanza {0}/{1}',R.f,last())+(R.daily||R.f<LAST?`<small class="${alarm<4?'hot':''}">${t('Allarme tra {0}',alarm)}</small>`:'');$('gcr').textContent=R.daily?t('Scatti: {0}',R.dn||0):R.cr+' cr';
  const im=Object.entries(R.imp).map(([k,n])=>t(IMP[k].n)+(n>1?' ×'+n:'')).join(', ');
  $('chips').textContent=im||(R.f===1?t('Trascina per mirare, rilascia per scattare. Ti fermi dopo il primo nemico colpito.'):t('Nessun impianto'));
 }
@@ -478,16 +547,17 @@ function plan(p){
 function dash(a,len){
  if(mode!=='play'||D||rec>0||clearT)return;const p=cast(a,len);if(p.len<6)return;
  dashes++;if(N('esca')&&dashes%3===0)decoy={x:P.x,y:P.y,t:1};
- R.dn=(R.dn||0)+1;if((R.daily||R.f<LAST)&&--alarm<=0){alarm=4;const{x,y}=next;spawn('drone',x,y);Object.assign(E[E.length-1],{free:1,gr:.45});next=place('a'+ ++calls);F.push({ring:34,x,y,t:.4,m:.4,c:C.bad},{txt:'Allarme',x,y:y-20,t:.7,m:.7})}
+ R.dn=(R.dn||0)+1;if((R.daily||R.f<LAST)&&--alarm<=0){alarm=4;sfx('alarm');const{x,y}=next;spawn('drone',x,y);Object.assign(E[E.length-1],{free:1,gr:.45});next=place('a'+ ++calls);F.push({ring:34,x,y,t:.4,m:.4,c:C.bad},{txt:'Allarme',x,y:y-20,t:.7,m:.7})}
+ sfx('dash',.8,.94+Math.random()*.12);pulse();
  D={p,s:0,hit:new Set(),n:0,px:P.x,py:P.y};wake()}
 const parry=(e,a)=>e.k==='scudo'&&Math.abs(angd(a+Math.PI,e.a))<1.15;
-function harm(e,d){if(e.hp<=0)return;e.hp-=d;puff(e.x,e.y,C.bad,6);
+function harm(e,d){if(e.hp<=0)return;e.hp-=d;sfx(e.hp>0?'hit':'kill',.9,.94+Math.random()*.14);puff(e.x,e.y,C.bad,6);
  if(e.hp<=0){if(!e.free)R.cr+={drone:3,torretta:4,scudo:6,cacciatore:6,volatile:4,sentinella:40}[e.k];R.kills++;if(N('croma')&&R.kills%3===0){B.length=0;F.push({ring:150,x:P.x,y:P.y,t:.3,m:.3,c:C.me})}
   if(e.k==='volatile')zones.push({x:e.x,y:e.y,t:0});puff(e.x,e.y,C.win,8);
-  if(N('deto')){F.push({ring:58,x:e.x,y:e.y,t:.28,m:.28,c:C.win});for(const o of E)if(o!==e&&dist(o,e)<58+o.r)harm(o,1)}}}
-function hurt(k){if(inv>0||mode!=='play')return;R.hp--;R.rh=1;inv=.35;cause=k;puff(P.x,P.y,C.me,12);F.push({flash:1,t:.18,m:.18});if(R.hp<=0){D=null;rec=0}}
+  if(N('deto')){sfx('boom',.6);F.push({ring:58,x:e.x,y:e.y,t:.28,m:.28,c:C.win});for(const o of E)if(o!==e&&dist(o,e)<58+o.r)harm(o,1)}}}
+function hurt(k){if(inv>0||mode!=='play')return;R.hp--;R.rh=1;inv=.35;cause=k;sfx('hurt');puff(P.x,P.y,C.me,12);F.push({flash:1,t:.18,m:.18});if(R.hp<=0){D=null;rec=0}}
 function puff(x,y,c,n){if(calm)return;for(let i=0;i<n;i++){const a=Math.random()*TAU,v=40+Math.random()*150;F.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:.32,m:.32,c})}}
-function shoot(e,a,v){B.push({x:e.x+Math.cos(a)*(e.r+4),y:e.y+Math.sin(a)*(e.r+4),vx:Math.cos(a)*v,vy:Math.sin(a)*v,k:e.k})}
+function shoot(e,a,v){sfx('shoot',.55);B.push({x:e.x+Math.cos(a)*(e.r+4),y:e.y+Math.sin(a)*(e.r+4),vx:Math.cos(a)*v,vy:Math.sin(a)*v,k:e.k})}
 
 /* il mondo avanza solo durante lo scatto e nel breve recupero */
 function world(dt){
@@ -498,7 +568,7 @@ function world(dt){
   if(N('scia'))T.push({x:D.px,y:D.py,X:P.x,Y:P.y,t:1.1});D.px=P.x;D.py=P.y;
   let stop=D.s>=Math.min(D.p.len,D.end||1e9);
   for(const e of E)if(e.hp>0&&!D.hit.has(e)&&dist(e,P)<e.r+13){D.hit.add(e);
-   if(parry(e,P.a)){F.push({txt:'Parato',x:e.x,y:e.y-20,t:.5,m:.5});stop=true;break}
+   if(parry(e,P.a)){sfx('parry');F.push({txt:'Parato',x:e.x,y:e.y-20,t:.5,m:.5});stop=true;break}
    harm(e,1+N('doppia'));if(++D.n>N('perf')&&!D.end)D.end=D.s+PAST}
   if(stop){D=null;rec=recT();
    if(R.wp==='maglio'){F.push({ring:52,x:P.x,y:P.y,t:.28,m:.28,c:C.me});E.forEach(e=>dist(e,P)<52+e.r&&harm(e,1))}
@@ -506,7 +576,7 @@ function world(dt){
  }else rec-=dt;
  for(const s of T){s.t-=dt;for(const e of E)if(e.hp>0&&s.t<1&&e.zap!==dashes&&seg(e,s)<e.r+3){e.zap=dashes;harm(e,1)}}
  T=T.filter(s=>s.t>0);
- for(const z of zones){z.t+=dt;if(z.t>=.3){F.push({ring:52,x:z.x,y:z.y,t:.25,m:.25,c:C.bad});if(dist(z,P)<58)hurt('volatile');for(const e of E)if(dist(e,z)<52+e.r)harm(e,1)}}
+ for(const z of zones){z.t+=dt;if(z.t>=.3){sfx('boom');F.push({ring:52,x:z.x,y:z.y,t:.25,m:.25,c:C.bad});if(dist(z,P)<58)hurt('volatile');for(const e of E)if(dist(e,z)<52+e.r)harm(e,1)}}
  zones=zones.filter(z=>z.t<.3);dt*=1+.1*(R.heat||0);
  for(const b of B){b.x+=b.vx*dt;b.y+=b.vy*dt;if(blk(b.x,b.y,2))b.d=1;else if(Math.hypot(b.x-P.x,b.y-P.y)<12){b.d=1;hurt(b.k)}}
  B=B.filter(b=>!b.d);
@@ -537,7 +607,7 @@ function step(dt){
  if(mode==='play'&&R.hp>0&&(D||rec>0||(!E.length&&zones.length)))world(dt);
  for(const f of F){f.t-=dt;if(f.vx){f.x+=f.vx*dt;f.y+=f.vy*dt}}F=F.filter(f=>f.t>0);
  if(mode==='play'){if(R.hp<=0){if(!F.length)over(cause)}
-  else if(!E.length&&!D&&!zones.length&&waves){waves--;B=[];alarm+=9;let wn=0;for(const k of ['drone','drone',R.f>4?'scudo':'torretta',...(R.f>3?['torretta','cacciatore']:[])]){const{x,y}=place('w'+wn++);spawn(k,x,y);E[E.length-1].gr=.45;F.push({ring:34,x,y,t:.4,m:.4,c:C.bad})}F.push({txt:'Rinforzi',x:W/2,y:H/2,t:.9,m:.9})}
+  else if(!E.length&&!D&&!zones.length&&waves){waves--;B=[];sfx('alarm',.9,.8);alarm+=9;let wn=0;for(const k of ['drone','drone',R.f>4?'scudo':'torretta',...(R.f>3?['torretta','cacciatore']:[])]){const{x,y}=place('w'+wn++);spawn(k,x,y);E[E.length-1].gr=.45;F.push({ring:34,x,y,t:.4,m:.4,c:C.bad})}F.push({txt:'Rinforzi',x:W/2,y:H/2,t:.9,m:.9})}
   else if(!E.length&&!D&&!zones.length){B.length=0;clearT+=dt;if(clearT>.35)cleared()}}
 }
 function loop(t){
@@ -615,13 +685,13 @@ function draw(){
 function show(h){$('ov').innerHTML='<div>'+h+'</div>';$('ov').hidden=false;$('ov').scrollTop=0}
 function cleared(){
  tick();mode='pick';R.cr+=5;if(N('nano')&&!R.rh)R.hp=Math.min(maxHp(),R.hp+1);
- (R.sq=R.sq||[]).push(R.rh?1:2);if(R.f>=last())return over('vittoria');R.pick=1;save();hudUp();offer()}
+ (R.sq=R.sq||[]).push(R.rh?1:2);if(R.f>=last())return over('vittoria');sfx('clear');setMood('pick');R.pick=1;save();hudUp();offer()}
 function offer(){
  const o=(R.daily&&(rng=seeded(GEN+'/'+R.day+'/i'+R.f)),shuf(Object.keys(IMP)).filter(k=>N(k)<IMP[k].m).slice(0,3)),hurtNow=R.hp<maxHp();
  show(`<h2>${t('Stanza ripulita')}</h2><p>${t("Scegli un impianto. Dura fino alla fine dell'incursione.")}</p>`+o.map(k=>`<button class="imp" data-i="${k}"><svg viewBox="0 0 44 44" fill="none" stroke="${C.me}" stroke-width="3" aria-hidden="true"><path d="${IMP[k].p}"/></svg><span><h3>${t(IMP[k].n)}${N(k)?t(' (hai già ×{0})',N(k)):''}</h3><p>${t(IMP[k].d)}</p></span></button>`).join('')+
  `<div class="two"><button data-i="+" ${hurtNow?'':'disabled'}>${t('Ripara 1 integrità')}</button>${R.daily?'':`<button data-i="?" ${R.rolls?'':'disabled'}>${t('Cambia ({0})',R.rolls)}</button>`}</div>`)}
 function over(why){
- tick();mode='end';const won=why==='vittoria',s=saved();if(!won&&why!=='uscita')R.hp=0;hudUp();
+ tick();mode='end';const won=why==='vittoria',s=saved();sfx(won?'win':'lose');setMood('pick');if(!won&&why!=='uscita')R.hp=0;hudUp();
  if(R.daily){
   if(!won)(R.sq=R.sq||[]).push(0);const x={w:won?1:0,d:R.dn,hp:R.hp,sq:R.sq};
   if(!R.train&&!S.hist[R.day]){S.hist[R.day]=x;S.cr+=R.cr+(won?25:0);S.drun=null;save()}
@@ -635,9 +705,9 @@ $('ov').addEventListener('click',e=>{
  if(k==='h'||k==='b'){save();return hub()}if(k==='x')return over('uscita');
  if(k==='c'){$('ov').hidden=true;mode='play';t0=performance.now();return}
  if(k==='?'){R.rolls--;save();return offer()}
- if(k==='+')R.hp=Math.min(maxHp(),R.hp+1);else R.imp[k]=N(k)+1;
+ if(k==='+')R.hp=Math.min(maxHp(),R.hp+1);else R.imp[k]=N(k)+1;sfx('pick');
  R.f++;R.pick=0;R.rh=0;save();room()});
-$('quit').onclick=()=>{if(mode!=='play'||D||clearT||R.hp<=0)return;tick();mode='pause';aim=null;draw();show(R.daily?`<h2>${t('Pausa')}</h2><p>${t(R.train?'È un allenamento: se esci non perdi nulla.':'Puoi riprendere entro mezzanotte. La stanza ricomincia, ma scatti e danni restano.')}</p><button class="go" data-i="c">${t('Continua')}</button><button data-i="b">${t('Torna al covo')}</button>`:`<h2>${t('Lasciare la torre?')}</h2><p>${t('Tieni i crediti raccolti, ma perdi gli impianti.')}</p><button class="go" data-i="c">${t('Continua')}</button><button data-i="x">${t('Torna al covo')}</button>`)};
+$('quit').onclick=()=>{if(mode!=='play'||D||clearT||R.hp<=0)return;tick();mode='pause';aim=null;draw();show((R.daily?`<h2>${t('Pausa')}</h2><p>${t(R.train?'È un allenamento: se esci non perdi nulla.':'Puoi riprendere entro mezzanotte. La stanza ricomincia, ma scatti e danni restano.')}</p><button class="go" data-i="c">${t('Continua')}</button><button data-i="b">${t('Torna al covo')}</button>`:`<h2>${t('Lasciare la torre?')}</h2><p>${t('Tieni i crediti raccolti, ma perdi gli impianti.')}</p><button class="go" data-i="c">${t('Continua')}</button><button data-i="x">${t('Torna al covo')}</button>`)+audioRow())};
 
 /* ---------- comandi ---------- */
 let from=null,pend=0;
@@ -654,7 +724,7 @@ document.addEventListener('visibilitychange',()=>{t0=performance.now()});
 window.claude?.hot?.snapshot?.(()=>({S}));
 const boot=d=>{load();if(d&&d.S&&d.S.up)S={...fresh(),...d.S};hub()};
 if(window.claude?.hot?.ready)window.claude.hot.ready(boot);else boot(window.claude?.hot?.data);
-window.scatto={missing,genMap,LANG,TALE,CAUSE,t,seed(x){rng=seeded(x)},LAY,set day(v){dayTest=v;hub()},shareText,stats,hub,plan,get s(){return{zones,S,R,P,E,B,D,rec,mode,obs}},dash,step,cast,range,parry,recT,at,seg}; // per prove automatiche
+window.scatto={song,FXD,LEN,get audio(){return{ac,bufs,layer,mood}},sfx,missing,genMap,LANG,TALE,CAUSE,t,seed(x){rng=seeded(x)},LAY,set day(v){dayTest=v;hub()},shareText,stats,hub,plan,get s(){return{zones,S,R,P,E,B,D,rec,mode,obs}},dash,step,cast,range,parry,recT,at,seg}; // per prove automatiche
 }
 </script>
 </body></html>

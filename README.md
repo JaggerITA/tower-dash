@@ -8,6 +8,7 @@ A daily cyberpunk tower for your browser. Drag to aim, release to dash. Time onl
 
 - **Daily tower:** three rooms, the same for everyone, new at midnight in your time zone. One try, fewest dashes wins. Share your result.
 - **Long tower:** seven rooms with a boss, implants for each run, permanent upgrades and a story between runs.
+- **Sound:** music and effects are computed on your phone, with no audio files to download. Both can be switched off.
 - **Light:** 2D, no ads, no server, and the screen is redrawn only when something moves.
 
 Your progress stays in your browser. Nothing is sent anywhere.
@@ -18,6 +19,7 @@ Una torre cyberpunk al giorno, nel browser. Trascina per mirare, rilascia per sc
 
 - **Torre del giorno:** tre stanze uguali per tutti, nuove a mezzanotte nel tuo fuso orario. Un tentativo, vince chi usa meno scatti. Poi condividi il risultato.
 - **Torre lunga:** sette stanze con un boss, impianti a ogni incursione, potenziamenti permanenti e una storia tra una partita e l'altra.
+- **Audio:** musica ed effetti sono calcolati sul telefono, senza file da scaricare. Si possono spegnere entrambi.
 - **Leggero:** 2D, senza pubblicità né server, e lo schermo si ridisegna solo quando qualcosa si muove.
 
 I progressi restano nel tuo browser. Non viene inviato nulla.
