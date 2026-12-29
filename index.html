@@ -151,8 +151,8 @@ const LANG={en:{
   "Scatto più corto, onda d'urto all'arrivo. L'onda ignora gli scudi.": "Shorter dash with a shockwave on landing. The wave ignores shields.",
   "Spike": "Spike",
   "All'arrivo colpisce il nemico visibile più vicino.": "On landing, hits the nearest enemy in sight.",
-  "Proxy": "Proxy",
-  "Lo scatto rimbalza una volta in più sulle pareti e va un po' più lontano.": "Your dash bounces off walls once more and goes a little further.",
+  "Proxy: rimbalzo": "Proxy: ricochet",
+  "Rimbalzi sulle pareti e torni verso il centro. Ogni copia dà più spinta.": "You bounce off walls and back toward the middle. Each copy adds more push.",
   "Scia virale": "Viral trail",
   "Lasci una scia che colpisce chi la calpesta.": "You leave a trail that hits anyone who steps on it.",
   "Ghost": "Ghost",
@@ -305,7 +305,7 @@ const WPS={
  maglio:{n:'Brute force',d:'Scatto più corto, onda d\'urto all\'arrivo. L\'onda ignora gli scudi.',c:150,r:140},
  aghi:{n:'Spike',d:'All\'arrivo colpisce il nemico visibile più vicino.',c:240,r:150}};
 const IMP={
- rim:{n:'Proxy',d:'Lo scatto rimbalza una volta in più sulle pareti e va un po\' più lontano.',p:'M6 38 22 10 38 38',m:3},
+ rim:{n:'Proxy: rimbalzo',d:'Rimbalzi sulle pareti e torni verso il centro. Ogni copia dà più spinta.',p:'M6 38 22 10 38 38',m:3},
  scia:{n:'Scia virale',d:'Lasci una scia che colpisce chi la calpesta.',p:'M4 30h12l4-14 6 20 4-10h10',m:1},
  esca:{n:'Ghost',d:'Ogni tre scatti lasci una copia di te: gli ICE inseguono quella.',p:'M22 8a7 7 0 1 0 .1 0M10 38c0-16 24-16 24 0',m:1},
  idra:{n:'Overclock',d:'Scatto più lungo del 22%.',p:'M8 22h28M26 12l10 10-10 10',m:2},
@@ -566,11 +566,15 @@ const saved=()=>R.ms<1500?null:Math.max(0,Math.round(100*(1-R.drawn/(R.ms*.06)))
 function tick(){const n=performance.now();if(mode==='play'&&!document.hidden)R.ms+=Math.min(n-t0,60000);t0=n;const s=saved();$('sv').textContent=s==null?'':t('Fotogrammi evitati: {0}%',s)}
 
 /* traiettoria: la stessa per anteprima e scatto */
+/* con Proxy si rimbalza su ogni parete, senza mai scivolare. Ogni copia garantisce una spinta KICK dopo l'urto, poi almeno MINK.
+   Nella torre del giorno vale dal 30/12/2026, per non cambiare le regole a giornata iniziata */
+const KICK=110,MINK=45,MAXD=480,kick=()=>!R.daily||R.day>='2026-12-30';
 function cast(a,len){
- let x=P.x,y=P.y,vx=Math.cos(a),vy=Math.sin(a),b=N('rim'),L=0;const p=[[x,y,0]];
+ let x=P.x,y=P.y,vx=Math.cos(a),vy=Math.sin(a),b=N('rim'),L=0;const p=[[x,y,0]],always=b>0&&kick();
  for(let d=0;d<len;d+=3){
-  let nx=x+vx*3;if(blk(nx,y,10)){if(b>0){b--;vx=-vx;p.push([x,y,L])}else{if(Math.abs(vy)<.35)break;p.push([x,y,L]);vx=0}nx=x+vx*3;if(blk(nx,y,10))nx=x}
-  let ny=y+vy*3;if(blk(nx,ny,10)){if(b>0){b--;vy=-vy;p.push([nx,y,L+Math.abs(nx-x)])}else{if(Math.abs(vx)<.35){x=nx;break}p.push([nx,y,L+Math.abs(nx-x)]);vy=0}ny=y+vy*3;if(blk(nx,ny,10))ny=y}
+  let hit=0;const can=()=>always||b>0,bounce=()=>{if(always){if(!hit){len=Math.min(MAXD,Math.max(len,d+(b>0?KICK:MINK)));b--}hit=1}else b--};
+  let nx=x+vx*3;if(blk(nx,y,10)){if(can()){bounce();vx=-vx;p.push([x,y,L])}else{if(Math.abs(vy)<.35)break;p.push([x,y,L]);vx=0}nx=x+vx*3;if(blk(nx,y,10))nx=x}
+  let ny=y+vy*3;if(blk(nx,ny,10)){if(can()){bounce();vy=-vy;p.push([nx,y,L+Math.abs(nx-x)])}else{if(Math.abs(vx)<.35){x=nx;break}p.push([nx,y,L+Math.abs(nx-x)]);vy=0}ny=y+vy*3;if(blk(nx,ny,10))ny=y}
   const s=Math.hypot(nx-x,ny-y);if(!s)break;L+=s;x=nx;y=ny}
  p.push([x,y,L]);p.len=L;return p}
 function at(p,s){for(let i=1;i<p.length;i++)if(s<=p[i][2]){const a=p[i-1],b=p[i],l=b[2]-a[2]||1,k=(s-a[2])/l;return{x:a[0]+(b[0]-a[0])*k,y:a[1]+(b[1]-a[1])*k,a:Math.atan2(b[1]-a[1],b[0]-a[0]),i}}const z=p[p.length-1],q=p[p.length-2];return{x:z[0],y:z[1],a:Math.atan2(z[1]-q[1],z[0]-q[0]),i:p.length-1}}
