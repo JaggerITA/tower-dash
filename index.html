@@ -148,9 +148,9 @@ const LANG={en:{
   "Monofilo": "Monowire",
   "Scatto lungo, il più preciso per scegliere dove fermarti.": "Long dash, the most precise for choosing where to stop.",
   "Brute force": "Brute force",
-  "Scatto più corto, onda d'urto all'arrivo. L'onda ignora gli scudi.": "Shorter dash with a shockwave on landing. The wave ignores shields.",
+  "Scatto più corto. Ogni tre scatti, onda d'urto all'arrivo che ignora gli scudi.": "Shorter dash. Every third dash, a shockwave on landing that ignores shields.",
   "Spike": "Spike",
-  "All'arrivo colpisce un ICE visibile, solo a breve distanza.": "On landing, hits one ICE in sight, at short range only.",
+  "Ogni tre scatti, all'arrivo colpisce un ICE visibile a breve distanza.": "Every third dash, hits one ICE in sight at short range on landing.",
   "Proxy: rimbalzo": "Proxy: ricochet",
   "Rimbalzi sulle pareti e torni verso il centro. Ogni copia dà più spinta.": "You bounce off walls and back toward the middle. Each copy adds more push.",
   "Scia virale": "Viral trail",
@@ -293,6 +293,7 @@ function setLang(){lang=S.lang||((navigator.language||'it').toLowerCase().starts
  $('lang').textContent=NAMES[lang==='it'?'en':'it']}
 
 /* ---------- regole modificabili ---------- */
+const WAIT=3,HAMMER=40; // Spike e Brute force: un colpo ogni WAIT scatti; raggio dell'onda di Brute force
 const SPIKE=80; // gittata dell'arma Spike, dal centro
 const PAST=34; // quanto prosegui dopo l'ultimo nemico che puoi attraversare
 const SPEED=640,LAST=7;
@@ -303,8 +304,8 @@ const UPS={
  roll:{n:'Contatti nel dark market',d:'+1 cambio di programmi per run',c:[80,180]}};
 const WPS={
  lama:{n:'Monofilo',d:'Scatto lungo, il più preciso per scegliere dove fermarti.',c:0,r:175},
- maglio:{n:'Brute force',d:'Scatto più corto, onda d\'urto all\'arrivo. L\'onda ignora gli scudi.',c:150,r:140},
- aghi:{n:'Spike',d:'All\'arrivo colpisce un ICE visibile, solo a breve distanza.',c:240,r:150}};
+ maglio:{n:'Brute force',d:'Scatto più corto. Ogni tre scatti, onda d\'urto all\'arrivo che ignora gli scudi.',c:150,r:140},
+ aghi:{n:'Spike',d:'Ogni tre scatti, all\'arrivo colpisce un ICE visibile a breve distanza.',c:240,r:150}};
 const IMP={
  rim:{n:'Proxy: rimbalzo',d:'Rimbalzi sulle pareti e torni verso il centro. Ogni copia dà più spinta.',p:'M6 38 22 10 38 38',m:3},
  scia:{n:'Scia virale',d:'Lasci una scia che colpisce chi la calpesta.',p:'M4 30h12l4-14 6 20 4-10h10',m:1},
@@ -535,7 +536,7 @@ setInterval(()=>{if(!document.hidden)document.querySelectorAll('.left').forEach(
 
 /* ---------- stanza ---------- */
 const cv=$('cv'),g=cv.getContext('2d'),bg=document.createElement('canvas');
-let R,P,E,B,T,F,D,rec,decoy,obs,aim,kang=-Math.PI/2,kpow=1,mode='off',inv,dashes,scale=1,raf=0,lastT=0,acc=0,t0=0,cause='drone',clearT=0,waves=0,calls=0,next=null,alarm=9,zones=[];
+let R,P,E,B,T,F,D,rec,decoy,obs,aim,kang=-Math.PI/2,kpow=1,mode='off',inv,dashes,scale=1,raf=0,lastT=0,acc=0,t0=0,cause='drone',clearT=0,waves=0,charge=0,calls=0,next=null,alarm=9,zones=[];
 const N=k=>R.imp[k]||0,maxHp=()=>3+U('hp');
 const range=()=>WPS[R.wp].r*(1+.07*U('range'))*(1+.22*N('idra')+.12*N('rim'));
 const recT=()=>.13-.035*U('nerve');
@@ -545,7 +546,7 @@ function room(){
  rng=R.daily?seeded(GEN+'/'+R.day+'/'+R.f):Math.random;const c=R.daily?genFoes(R.f):ROOMS[R.f-1];
  obs=c[3]?BOSSLAY.map(o=>o.slice()):genMap();
  if(rng()<.5)obs.forEach(o=>o[0]=W-o[0]-o[2]);
- P={x:W/2,y:H-46,a:-Math.PI/2};E=[];B=[];T=[];F=[];D=null;rec=0;decoy=null;aim=null;inv=0;dashes=0;calls=0;clearT=0;
+ P={x:W/2,y:H-46,a:-Math.PI/2};E=[];B=[];T=[];F=[];D=null;rec=0;decoy=null;aim=null;inv=0;dashes=0;charge=0;calls=0;clearT=0;
  const add=(k,n)=>{for(let i=0;i<n;i++){let x,y,q=0;do{x=30+rnd(W-60);y=34+rnd(H-230);q++}while(q<200&&(blk(x,y,20)||E.some(e=>dist(e,{x,y})<52)));spawn(k,x,y)}};
  if(c[3])spawn('sentinella',W/2,130);
  add('drone',c[0]);add('torretta',c[1]);add('scudo',c[2]);add('cacciatore',c[4]||0);add('volatile',c[5]||0);add('drone',R.heat||0);R.hp=Math.min(R.hp,maxHp());alarm=8+Math.round(E.length*1.6);zones=[];
@@ -615,8 +616,9 @@ function world(dt){
    if(parry(e,P.a)){sfx('parry');F.push({txt:'Parato',x:e.x,y:e.y-20,t:.5,m:.5});stop=true;break}
    harm(e,1+N('doppia'));if(++D.n>N('perf')&&!D.end)D.end=D.s+PAST}
   if(stop){D=null;rec=recT();
-   if(R.wp==='maglio'){F.push({ring:52,x:P.x,y:P.y,t:.28,m:.28,c:C.me});E.forEach(e=>dist(e,P)<52+e.r&&harm(e,1))}
-   if(R.wp==='aghi'){const e=E.filter(e=>e.hp>0&&see(P,e)&&dist(e,P)<SPIKE).sort((a,b)=>dist(a,P)-dist(b,P))[0];if(e){F.push({ray:1,x:P.x,y:P.y,X:e.x,Y:e.y,t:.2,m:.2});harm(e,1)}}}
+   const shot=R.wp!=='lama'&&++charge>=WAIT;if(shot)charge=0;
+   if(shot&&R.wp==='maglio'){F.push({ring:HAMMER,x:P.x,y:P.y,t:.28,m:.28,c:C.me});E.forEach(e=>dist(e,P)<HAMMER+e.r&&harm(e,1))}
+   if(shot&&R.wp==='aghi'){const e=E.filter(e=>e.hp>0&&see(P,e)&&dist(e,P)<SPIKE).sort((a,b)=>dist(a,P)-dist(b,P))[0];if(e){F.push({ray:1,x:P.x,y:P.y,X:e.x,Y:e.y,t:.2,m:.2});harm(e,1)}}}
  }else rec-=dt;
  for(const s of T){s.t-=dt;for(const e of E)if(e.hp>0&&s.t<1&&e.zap!==dashes&&seg(e,s)<e.r+3){e.zap=dashes;harm(e,1,1)}}
  T=T.filter(s=>s.t>0);
@@ -723,12 +725,14 @@ function draw(){
  }else if(aim&&!D){
   const p=plan(cast(aim.a,aim.l)),z=p[p.length-1],tm=p.len/SPEED+recT();
   g.setLineDash([7,6]);g.strokeStyle=C.me;g.lineWidth=2.5;g.beginPath();p.forEach(v=>g.lineTo(v[0],v[1]));g.stroke();g.setLineDash([]);
-  g.lineWidth=2;circ(z[0],z[1],R.wp==='maglio'?52:11);g.stroke();
+  g.lineWidth=2;circ(z[0],z[1],11);g.stroke();
   const seen=new Set();let halt=false;for(let s=0;s<=p.len+4&&!halt;s+=4){const q=at(p,Math.min(s,p.len));for(const e of E)if(!seen.has(e)&&dist(e,q)<e.r+13){seen.add(e);const no=parry(e,q.a);if(no)halt=true;g.strokeStyle=no?K('#fff'):C.win;g.lineWidth=2.5;const r=e.r+8;if(no){line(e.x-r,e.y-r,e.x+r,e.y+r,K('#fff'),3);line(e.x+r,e.y-r,e.x-r,e.y+r,K('#fff'),3);break}for(const[i,j]of[[1,1],[1,-1],[-1,1],[-1,-1]]){g.beginPath();g.moveTo(e.x+i*r,e.y+j*(r-7));g.lineTo(e.x+i*r,e.y+j*r);g.lineTo(e.x+i*(r-7),e.y+j*r);g.stroke()}}}
   for(const b of B)line(b.x,b.y,b.x+b.vx*tm,b.y+b.vy*tm,K('#ff8b3d88'),2);
  }
  if(pilot())for(const b of B){const v=Math.hypot(b.vx,b.vy)||1;g.globalAlpha=.55;line(b.x,b.y,b.x-b.vx/v*20,b.y-b.vy/v*20,C.bad,3);g.globalAlpha=1}
  for(const b of B){g.fillStyle=K('#fff');g.fillRect(b.x-4,b.y-4,8,8);g.strokeStyle=C.bad;g.lineWidth=2.5;g.strokeRect(b.x-5,b.y-5,10,10)}
+ // carica dell'arma: tre archi attorno al cursore, tutti gialli quando il prossimo scatto spara
+ if(R.hp>0&&R.wp!=='lama'&&!D){const full=charge>=WAIT-1;g.lineWidth=full?3:2;for(let i=0;i<WAIT;i++){g.strokeStyle=full?C.win:C.net;g.globalAlpha=i<=charge?1:.22;g.beginPath();const a=-Math.PI/2+i*TAU/WAIT;g.arc(P.x,P.y,20,a+.18,a+TAU/WAIT-.18);g.stroke()}g.globalAlpha=1}
  if(R.hp>0)runner(P.x,P.y,aim?aim.a:P.a,inv>0&&D?K('#fff'):C.me,1);
  for(const f of F){const k=f.t/f.m;g.globalAlpha=k;
   if(f.ring){g.strokeStyle=f.c;g.lineWidth=4;circ(f.x,f.y,f.ring*(1-k*.6));g.stroke()}
@@ -783,7 +787,7 @@ if(document.fonts)document.fonts.load('44px "Share Tech Mono"').then(()=>{if(R&&
 window.claude?.hot?.snapshot?.(()=>({S}));
 const boot=d=>{load();if(d&&d.S&&d.S.up)S={...fresh(),...d.S};hub()};
 if(window.claude?.hot?.ready)window.claude.hot.ready(boot);else boot(window.claude?.hot?.data);
-window.scatto={pts,song,FXD,LEN,get audio(){return{ac,bufs,layer,mood}},sfx,missing,genMap,LANG,TALE,CAUSE,t,seed(x){rng=seeded(x)},LAY,set day(v){dayTest=v;hub()},shareText,stats,hub,plan,get s(){return{zones,S,R,P,E,B,D,rec,mode,obs}},dash,step,cast,range,parry,recT,at,seg}; // per prove automatiche
+window.scatto={get charge(){return charge},pts,song,FXD,LEN,get audio(){return{ac,bufs,layer,mood}},sfx,missing,genMap,LANG,TALE,CAUSE,t,seed(x){rng=seeded(x)},LAY,set day(v){dayTest=v;hub()},shareText,stats,hub,plan,get s(){return{zones,S,R,P,E,B,D,rec,mode,obs}},dash,step,cast,range,parry,recT,at,seg}; // per prove automatiche
 }
 </script>
 </body></html>
