@@ -150,7 +150,7 @@ const LANG={en:{
   "Brute force": "Brute force",
   "Scatto più corto, onda d'urto all'arrivo. L'onda ignora gli scudi.": "Shorter dash with a shockwave on landing. The wave ignores shields.",
   "Spike": "Spike",
-  "All'arrivo colpisce il nemico visibile più vicino.": "On landing, hits the nearest enemy in sight.",
+  "All'arrivo colpisce un ICE visibile, solo a breve distanza.": "On landing, hits one ICE in sight, at short range only.",
   "Proxy: rimbalzo": "Proxy: ricochet",
   "Rimbalzi sulle pareti e torni verso il centro. Ogni copia dà più spinta.": "You bounce off walls and back toward the middle. Each copy adds more push.",
   "Scia virale": "Viral trail",
@@ -293,6 +293,7 @@ function setLang(){lang=S.lang||((navigator.language||'it').toLowerCase().starts
  $('lang').textContent=NAMES[lang==='it'?'en':'it']}
 
 /* ---------- regole modificabili ---------- */
+const SPIKE=80; // gittata dell'arma Spike, dal centro
 const PAST=34; // quanto prosegui dopo l'ultimo nemico che puoi attraversare
 const SPEED=640,LAST=7;
 const UPS={
@@ -303,7 +304,7 @@ const UPS={
 const WPS={
  lama:{n:'Monofilo',d:'Scatto lungo, il più preciso per scegliere dove fermarti.',c:0,r:175},
  maglio:{n:'Brute force',d:'Scatto più corto, onda d\'urto all\'arrivo. L\'onda ignora gli scudi.',c:150,r:140},
- aghi:{n:'Spike',d:'All\'arrivo colpisce il nemico visibile più vicino.',c:240,r:150}};
+ aghi:{n:'Spike',d:'All\'arrivo colpisce un ICE visibile, solo a breve distanza.',c:240,r:150}};
 const IMP={
  rim:{n:'Proxy: rimbalzo',d:'Rimbalzi sulle pareti e torni verso il centro. Ogni copia dà più spinta.',p:'M6 38 22 10 38 38',m:3},
  scia:{n:'Scia virale',d:'Lasci una scia che colpisce chi la calpesta.',p:'M4 30h12l4-14 6 20 4-10h10',m:1},
@@ -615,7 +616,7 @@ function world(dt){
    harm(e,1+N('doppia'));if(++D.n>N('perf')&&!D.end)D.end=D.s+PAST}
   if(stop){D=null;rec=recT();
    if(R.wp==='maglio'){F.push({ring:52,x:P.x,y:P.y,t:.28,m:.28,c:C.me});E.forEach(e=>dist(e,P)<52+e.r&&harm(e,1))}
-   if(R.wp==='aghi'){const e=E.filter(e=>e.hp>0&&see(P,e)&&dist(e,P)<230).sort((a,b)=>dist(a,P)-dist(b,P))[0];if(e){F.push({ray:1,x:P.x,y:P.y,X:e.x,Y:e.y,t:.2,m:.2});harm(e,1)}}}
+   if(R.wp==='aghi'){const e=E.filter(e=>e.hp>0&&see(P,e)&&dist(e,P)<SPIKE).sort((a,b)=>dist(a,P)-dist(b,P))[0];if(e){F.push({ray:1,x:P.x,y:P.y,X:e.x,Y:e.y,t:.2,m:.2});harm(e,1)}}}
  }else rec-=dt;
  for(const s of T){s.t-=dt;for(const e of E)if(e.hp>0&&s.t<1&&e.zap!==dashes&&seg(e,s)<e.r+3){e.zap=dashes;harm(e,1)}}
  T=T.filter(s=>s.t>0);
