@@ -593,12 +593,12 @@ function dash(a,len){
  sfx('dash',.8,.94+Math.random()*.12);pulse();
  D={p,s:0,hit:new Set(),n:0,px:P.x,py:P.y};wake()}
 const parry=(e,a)=>e.k==='scudo'&&Math.abs(angd(a+Math.PI,e.a))<1.15;
-/* Cascata: una sola esplosione, solo su chi è a ridosso. Chi muore per un'esplosione (chain) non ne provoca un'altra */
+/* Cascata: una sola esplosione, solo su chi è a ridosso. Non attraversa i muri. Chi muore per un'esplosione o per la scia (chain) non ne provoca un'altra */
 const blast=()=>pilot()?34:58;
 function harm(e,d,chain){if(e.hp<=0)return;e.hp-=d;sfx(e.hp>0?'hit':'kill',.9,.94+Math.random()*.14);puff(e.x,e.y,C.bad,6);
  if(e.hp<=0){if(!e.free)R.cr+={drone:3,torretta:4,scudo:6,cacciatore:6,volatile:4,sentinella:40}[e.k];R.kills++;if(N('croma')&&R.kills%3===0){B.length=0;F.push({ring:150,x:P.x,y:P.y,t:.3,m:.3,c:C.me})}
   if(e.k==='volatile')zones.push({x:e.x,y:e.y,t:0});puff(e.x,e.y,C.win,8);
-  if(N('deto')&&!(chain&&pilot())){const q=blast();sfx('boom',.6);F.push({ring:q,x:e.x,y:e.y,t:.28,m:.28,c:C.win});for(const o of E)if(o!==e&&dist(o,e)<q+o.r)harm(o,1,1)}}}
+  if(N('deto')&&!(chain&&pilot())){const q=blast();sfx('boom',.6);F.push({ring:q,x:e.x,y:e.y,t:.28,m:.28,c:C.win});for(const o of E)if(o!==e&&dist(o,e)<q+o.r&&(!pilot()||see(e,o)))harm(o,1,1)}}}
 function hurt(k){if(inv>0||mode!=='play')return;R.hp--;R.rh=1;inv=.35;cause=k;sfx('hurt');puff(P.x,P.y,C.me,12);F.push({flash:1,t:.18,m:.18});if(R.hp<=0){D=null;rec=0}}
 function puff(x,y,c,n){if(calm)return;for(let i=0;i<n;i++){const a=Math.random()*TAU,v=40+Math.random()*150;F.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:.32,m:.32,c})}}
 function shoot(e,a,v){sfx('shoot',.55);B.push({x:e.x+Math.cos(a)*(e.r+4),y:e.y+Math.sin(a)*(e.r+4),vx:Math.cos(a)*v,vy:Math.sin(a)*v,k:e.k})}
@@ -618,7 +618,7 @@ function world(dt){
    if(R.wp==='maglio'){F.push({ring:52,x:P.x,y:P.y,t:.28,m:.28,c:C.me});E.forEach(e=>dist(e,P)<52+e.r&&harm(e,1))}
    if(R.wp==='aghi'){const e=E.filter(e=>e.hp>0&&see(P,e)&&dist(e,P)<SPIKE).sort((a,b)=>dist(a,P)-dist(b,P))[0];if(e){F.push({ray:1,x:P.x,y:P.y,X:e.x,Y:e.y,t:.2,m:.2});harm(e,1)}}}
  }else rec-=dt;
- for(const s of T){s.t-=dt;for(const e of E)if(e.hp>0&&s.t<1&&e.zap!==dashes&&seg(e,s)<e.r+3){e.zap=dashes;harm(e,1)}}
+ for(const s of T){s.t-=dt;for(const e of E)if(e.hp>0&&s.t<1&&e.zap!==dashes&&seg(e,s)<e.r+3){e.zap=dashes;harm(e,1,1)}}
  T=T.filter(s=>s.t>0);
  for(const z of zones){z.t+=dt;if(z.t>=.3){sfx('boom');F.push({ring:52,x:z.x,y:z.y,t:.25,m:.25,c:C.bad});if(dist(z,P)<58)hurt('volatile');for(const e of E)if(dist(e,z)<52+e.r)harm(e,1,1)}}
  zones=zones.filter(z=>z.t<.3);dt*=1+.1*(R.heat||0);
