@@ -94,7 +94,7 @@ canvas{display:block;touch-action:none;user-select:none;-webkit-user-select:none
 </style>
 <main id="game" hidden>
  <div class="hud"><div id="hp" role="img"></div><span id="rm"></span><span id="gcr"></span><button id="quit" data-t="Esci">Esci</button></div>
- <div id="stage"><canvas id="cv" tabindex="0" data-a="Nodo di gioco. Trascina e rilascia per scattare, oppure usa frecce sinistra e destra per mirare e spazio per scattare."></canvas><div id="ov" hidden></div></div>
+ <div id="stage"><canvas id="cv" tabindex="0" data-a="Nodo di gioco. Trascina e rilascia per scattare, oppure usa le frecce per direzione e forza e spazio per scattare."></canvas><div id="ov" hidden></div></div>
  <div id="low"><span id="chips"></span><span id="sv"></span></div>
 </main>
 
@@ -136,7 +136,7 @@ const LANG={en:{
   "Crediti, potenziamenti e armi valgono solo nella torre lunga. Nella torre del giorno partite tutti uguali.": "Credits, upgrades and weapons only count in the long tower. In the daily tower everyone starts equal.",
   "Cyberdeck": "Cyberdeck",
   "Esci": "Leave",
-  "Nodo di gioco. Trascina e rilascia per scattare, oppure usa frecce sinistra e destra per mirare e spazio per scattare.": "Game node. Drag and release to dash, or aim with the left and right arrows and press space.",
+  "Nodo di gioco. Trascina e rilascia per scattare, oppure usa le frecce per direzione e forza e spazio per scattare.": "Game node. Drag and release to dash, or use the arrow keys for direction and force and press space.",
   "Firmware blindato": "Hardened firmware",
   "+1 integrità massima": "+1 maximum integrity",
   "Banda larga": "Wideband",
@@ -241,7 +241,7 @@ const LANG={en:{
   "Integrità {0} di {1}": "Integrity {0} of {1}",
   "Nodo {0}/{1}": "Node {0}/{1}",
   "Traccia tra {0}": "Trace in {0}",
-  "Trascina per mirare, rilascia per scattare. Ti fermi dopo il primo ICE colpito.": "Drag to aim, release to dash. You stop after the first ICE you hit.",
+  "Trascina per dare direzione e forza, rilascia per scattare. Ti fermi dopo il primo ICE colpito.": "Drag to set direction and force, release to dash. You stop after the first ICE you hit.",
   "Nessun programma": "No programs",
   "Fotogrammi evitati: {0}%": "Frames skipped: {0}%",
   "Tracciato": "Traced",
@@ -534,7 +534,7 @@ setInterval(()=>{if(!document.hidden)document.querySelectorAll('.left').forEach(
 
 /* ---------- stanza ---------- */
 const cv=$('cv'),g=cv.getContext('2d'),bg=document.createElement('canvas');
-let R,P,E,B,T,F,D,rec,decoy,obs,aim,kang=-Math.PI/2,mode='off',inv,dashes,scale=1,raf=0,lastT=0,acc=0,t0=0,cause='drone',clearT=0,waves=0,calls=0,next=null,alarm=9,zones=[];
+let R,P,E,B,T,F,D,rec,decoy,obs,aim,kang=-Math.PI/2,kpow=1,mode='off',inv,dashes,scale=1,raf=0,lastT=0,acc=0,t0=0,cause='drone',clearT=0,waves=0,calls=0,next=null,alarm=9,zones=[];
 const N=k=>R.imp[k]||0,maxHp=()=>3+U('hp');
 const range=()=>WPS[R.wp].r*(1+.07*U('range'))*(1+.22*N('idra')+.12*N('rim'));
 const recT=()=>.13-.035*U('nerve');
@@ -560,17 +560,18 @@ function hudUp(){
  $('hp').innerHTML=Array.from({length:maxHp()},(_,i)=>`<i class="${i<R.hp?'on':''}"></i>`).join('');$('hp').setAttribute('aria-label',t('Integrità {0} di {1}',R.hp,maxHp()));
  $('rm').innerHTML=t('Nodo {0}/{1}',R.f,last())+(R.daily||R.f<LAST?`<small class="${alarm<4?'hot':''}">${t('Traccia tra {0}',alarm)}</small>`:'');$('gcr').textContent=R.daily?t('Scatti: {0}',R.dn||0):R.cr+' cr';
  const im=Object.entries(R.imp).map(([k,n])=>t(IMP[k].n)+(n>1?' ×'+n:'')).join(', ');
- $('chips').textContent=im||(R.f===1?t('Trascina per mirare, rilascia per scattare. Ti fermi dopo il primo ICE colpito.'):t('Nessun programma'));
+ $('chips').textContent=im||(R.f===1?t('Trascina per dare direzione e forza, rilascia per scattare. Ti fermi dopo il primo ICE colpito.'):t('Nessun programma'));
 }
 const saved=()=>R.ms<1500?null:Math.max(0,Math.round(100*(1-R.drawn/(R.ms*.06))));
 function tick(){const n=performance.now();if(mode==='play'&&!document.hidden)R.ms+=Math.min(n-t0,60000);t0=n;const s=saved();$('sv').textContent=s==null?'':t('Fotogrammi evitati: {0}%',s)}
 
 /* traiettoria: la stessa per anteprima e scatto */
 /* con Proxy si rimbalza su ogni parete, senza mai scivolare. Ogni copia garantisce una spinta KICK dopo l'urto, poi almeno MINK.
+   pilot() accende anche la mira a mano: solo direzione e forza, niente traiettoria.
    Nella torre del giorno vale dal 30/12/2026, per non cambiare le regole a giornata iniziata */
-const KICK=110,MINK=45,MAXD=480,kick=()=>!R.daily||R.day>='2026-12-30';
+const KICK=110,MINK=45,MAXD=480,pilot=()=>!R.daily||R.day>='2026-12-30';
 function cast(a,len){
- let x=P.x,y=P.y,vx=Math.cos(a),vy=Math.sin(a),b=N('rim'),L=0;const p=[[x,y,0]],always=b>0&&kick();
+ let x=P.x,y=P.y,vx=Math.cos(a),vy=Math.sin(a),b=N('rim'),L=0;const p=[[x,y,0]],always=b>0&&pilot();
  for(let d=0;d<len;d+=3){
   let hit=0;const can=()=>always||b>0,bounce=()=>{if(always){if(!hit){len=Math.min(MAXD,Math.max(len,d+(b>0?KICK:MINK)));b--}hit=1}else b--};
   let nx=x+vx*3;if(blk(nx,y,10)){if(can()){bounce();vx=-vx;p.push([x,y,L])}else{if(Math.abs(vy)<.35)break;p.push([x,y,L]);vx=0}nx=x+vx*3;if(blk(nx,y,10))nx=x}
@@ -710,13 +711,19 @@ function draw(){
  for(const z of zones){g.fillStyle=K('#ff8b3d26');circ(z.x,z.y,52);g.fill();g.fillStyle=K('#ff8b3d66');circ(z.x,z.y,52*Math.min(1,z.t/.3));g.fill();g.strokeStyle=C.bad;g.lineWidth=2;circ(z.x,z.y,52);g.stroke()}
  if(next&&alarm<4&&(R.daily||R.f<LAST)){g.setLineDash([4,5]);g.strokeStyle=C.bad;g.lineWidth=2;circ(next.x,next.y,15);g.stroke();g.setLineDash([])}
  E.forEach(e=>{if(e.gr>0)g.globalAlpha=.55;foe(e);g.globalAlpha=1});
- if(aim&&!D){
+ if(aim&&!D&&pilot()){
+  // cinque frecce fisse: dicono dove punti e quanta forza dai, non dove arriverai
+  const f=Math.min(1,aim.l/range());g.save();g.translate(P.x,P.y);g.rotate(aim.a);g.lineWidth=3;g.lineJoin='miter';
+  for(let i=0;i<5;i++){const on=Math.max(0,Math.min(1,f*5-i)),x=24+i*9;g.beginPath();g.moveTo(x-4,-7);g.lineTo(x+2,0);g.lineTo(x-4,7);g.strokeStyle=C.net;g.globalAlpha=.28;g.stroke();if(on>0){g.strokeStyle=C.me;g.globalAlpha=on;g.stroke()}}
+  g.restore();g.font='15px "Share Tech Mono",ui-monospace,monospace';g.textAlign='center';g.fillStyle=C.me;g.fillText(Math.round(f*100)+'%',P.x,P.y+(Math.sin(aim.a)>.3?-20:32));
+ }else if(aim&&!D){
   const p=plan(cast(aim.a,aim.l)),z=p[p.length-1],tm=p.len/SPEED+recT();
   g.setLineDash([7,6]);g.strokeStyle=C.me;g.lineWidth=2.5;g.beginPath();p.forEach(v=>g.lineTo(v[0],v[1]));g.stroke();g.setLineDash([]);
   g.lineWidth=2;circ(z[0],z[1],R.wp==='maglio'?52:11);g.stroke();
   const seen=new Set();let halt=false;for(let s=0;s<=p.len+4&&!halt;s+=4){const q=at(p,Math.min(s,p.len));for(const e of E)if(!seen.has(e)&&dist(e,q)<e.r+13){seen.add(e);const no=parry(e,q.a);if(no)halt=true;g.strokeStyle=no?K('#fff'):C.win;g.lineWidth=2.5;const r=e.r+8;if(no){line(e.x-r,e.y-r,e.x+r,e.y+r,K('#fff'),3);line(e.x+r,e.y-r,e.x-r,e.y+r,K('#fff'),3);break}for(const[i,j]of[[1,1],[1,-1],[-1,1],[-1,-1]]){g.beginPath();g.moveTo(e.x+i*r,e.y+j*(r-7));g.lineTo(e.x+i*r,e.y+j*r);g.lineTo(e.x+i*(r-7),e.y+j*r);g.stroke()}}}
   for(const b of B)line(b.x,b.y,b.x+b.vx*tm,b.y+b.vy*tm,K('#ff8b3d88'),2);
  }
+ if(pilot())for(const b of B){const v=Math.hypot(b.vx,b.vy)||1;g.globalAlpha=.55;line(b.x,b.y,b.x-b.vx/v*20,b.y-b.vy/v*20,C.bad,3);g.globalAlpha=1}
  for(const b of B){g.fillStyle=K('#fff');g.fillRect(b.x-4,b.y-4,8,8);g.strokeStyle=C.bad;g.lineWidth=2.5;g.strokeRect(b.x-5,b.y-5,10,10)}
  if(R.hp>0)runner(P.x,P.y,aim?aim.a:P.a,inv>0&&D?K('#fff'):C.me,1);
  for(const f of F){const k=f.t/f.m;g.globalAlpha=k;
@@ -764,7 +771,7 @@ $('stage').addEventListener('pointermove',e=>{if(!from||e.pointerId!==from.id||m
 $('stage').addEventListener('pointerup',e=>{if(!from||e.pointerId!==from.id)return;from=null;const a=aim;aim=null;if(a)dash(a.a,a.l);redraw()});
 $('stage').addEventListener('pointercancel',()=>{from=null;aim=null;redraw()});
 $('stage').style.touchAction='none';$('ov').style.touchAction='pan-y';
-cv.addEventListener('keydown',e=>{if(mode!=='play')return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){kang+=(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?.03:.12);aim={a:kang,l:range()};redraw();e.preventDefault()}else if(e.key===' '&&aim){const a=aim;aim=null;dash(a.a,a.l);e.preventDefault()}});
+cv.addEventListener('keydown',e=>{if(mode!=='play')return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){kang+=(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?.03:.12);aim={a:kang,l:range()*kpow};redraw();e.preventDefault()}else if(e.key==='ArrowUp'||e.key==='ArrowDown'){kpow=Math.max(.1,Math.min(1,kpow+(e.key==='ArrowUp'?.1:-.1)));aim={a:kang,l:range()*kpow};redraw();e.preventDefault()}else if(e.key===' '&&aim){const a=aim;aim=null;dash(a.a,a.l);e.preventDefault()}});
 new ResizeObserver(()=>{if(R&&!$('game').hidden)size()}).observe($('stage'));
 document.addEventListener('visibilitychange',()=>{t0=performance.now()});
 if(document.fonts)document.fonts.load('44px "Share Tech Mono"').then(()=>{if(R&&!$('game').hidden)size()}).catch(()=>{});
