@@ -94,7 +94,7 @@ canvas{display:block;touch-action:none;user-select:none;-webkit-user-select:none
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 </style>
 <main id="game" hidden>
- <div class="hud"><div id="hp" role="img"></div><span id="rm"></span><span id="gcr"></span><button id="quit" data-t="Esci">Esci</button></div>
+ <div class="hud"><div id="hp" role="img"></div><span id="rm"></span><span id="gcr"></span><button id="quit" data-t="Menu">Menu</button></div>
  <div id="stage"><canvas id="cv" tabindex="0" data-a="Nodo di gioco. Trascina e rilascia per scattare, oppure usa le frecce per direzione e forza e spazio per scattare."></canvas><div id="ov" hidden></div></div>
  <div id="low"><span id="chips"></span><span id="sv"></span></div>
 </main>
@@ -273,7 +273,8 @@ const LANG={en:{
   "È un allenamento: se esci non perdi nulla.": "This is practice: you lose nothing by leaving.",
   "Puoi riprendere entro mezzanotte. Il nodo ricomincia, ma scatti e danni restano.": "You can resume until midnight. The node restarts, but dashes and damage stay.",
   "Continua": "Continue",
-  "Lasciare la torre?": "Leave the tower?",
+  "Menu": "Menu",
+  "Abbandona la run": "Abandon run",
   "Tieni i crediti raccolti, ma perdi i programmi.": "You keep your credits but lose your programs.",
   "Mastino": "Mastiff",
   "Ti insegue e morde chi resta nel cerchio.": "Chases you and bites whoever stays in the circle.",
@@ -570,6 +571,7 @@ function spawn(k,x,y){
  E.push({k,x,y,hp,mx:hp,r:k==='sentinella'?24:12,t:k==='torretta'?rnd(.5):k==='cacciatore'?rnd(.3):0,a:Math.PI/2,w:0,n:0,hold:0});
 }
 function hudUp(){
+ $('quit').textContent=t(mode==='end'?'Esci':'Menu');
  $('hp').innerHTML=Array.from({length:maxHp()},(_,i)=>`<i class="${i<R.hp?'on':''}"></i>`).join('');$('hp').setAttribute('aria-label',t('Integrità {0} di {1}',R.hp,maxHp()));
  $('rm').innerHTML=t('Nodo {0}/{1}',R.f,last())+(R.daily||R.f<LAST?`<small class="${alarm<4?'hot':''}">${t('Traccia tra {0}',alarm)}</small>`:'');$('gcr').textContent=R.daily?t('Scatti: {0}',R.dn||0):R.cr+' cr';
  const im=Object.entries(R.imp).map(([k,n])=>t(IMP[k].n)+(n>1?' ×'+n:'')).join(', ');
@@ -774,13 +776,20 @@ function over(why){
  <div class="sum"><span>${t('Nodo raggiunto')}</span><b>${t('{0} di {1}',R.f,LAST)}</b></div><div class="sum"><span>${t('ICE distrutti')}</span><b>${R.kills}</b></div><div class="sum"><span>${t('Crediti portati a casa')}</span><b>${R.cr}</b></div>
  ${s==null?'':`<div class="sum"><span>${t('Fotogrammi evitati')}</span><b>${s}%</b></div>`}</div><p>${s==null?'':t('Rispetto a un gioco che ridisegna sempre a 60 al secondo.')}</p><button class="go" data-i="h">${t('Torna al covo')}</button>`)}
 $('ov').addEventListener('click',e=>{
+ const l=e.target.closest('[data-l]');if(l){S.light=S.light?0:1;save();setLook();size();l.textContent=t(S.light?'Tema: chiaro':'Tema: scuro');return}
  const b=e.target.closest('[data-i]');if(!b)return;const k=b.dataset.i;
  if(k==='h'||k==='b'){save();return hub()}if(k==='x')return over('uscita');
- if(k==='c'){$('ov').hidden=true;mode='play';t0=performance.now();return}
+ if(k==='c')return resume();
  if(k==='?'){R.rolls--;save();return offer()}
  if(k==='+')R.hp=Math.min(maxHp(),R.hp+1);else R.imp[k]=N(k)+1;sfx('pick');
  R.f++;R.pick=0;R.rh=0;save();room()});
-$('quit').onclick=()=>{if(mode==='end'){save();return hub()}if(mode!=='play'||D||clearT||R.hp<=0)return;tick();mode='pause';aim=null;draw();show((R.daily?`<h2>${t('Pausa')}</h2><p>${t(R.train?'È un allenamento: se esci non perdi nulla.':'Puoi riprendere entro mezzanotte. Il nodo ricomincia, ma scatti e danni restano.')}</p><button class="go" data-i="c">${t('Continua')}</button><button data-i="b">${t('Torna al covo')}</button>`:`<h2>${t('Lasciare la torre?')}</h2><p>${t('Tieni i crediti raccolti, ma perdi i programmi.')}</p><button class="go" data-i="c">${t('Continua')}</button><button data-i="x">${t('Torna al covo')}</button>`)+audioRow())};
+/* menu di gioco: ferma tutto, cambia audio e tema, poi si riprende da dove si era (anche dalla scelta del programma) */
+let back=null;
+$('quit').onclick=()=>{if(mode==='end'){save();return hub()}if(mode==='pause')return resume();
+ if(mode==='pick'){back=$('ov').firstElementChild;mode='pause'}
+ else{if(mode!=='play'||clearT||R.hp<=0)return;if(D||rec>0){setTimeout(()=>{if(mode==='play'&&!$('game').hidden)$('quit').onclick()},120);return}back=null;tick();mode='pause';aim=null;from=null;draw()}
+ show(`<h2>${t('Pausa')}</h2><button class="go" data-i="c">${t('Continua')}</button>${audioRow()}<button data-l>${t(S.light?'Tema: chiaro':'Tema: scuro')}</button><p>${t(!R.daily?'Tieni i crediti raccolti, ma perdi i programmi.':R.train?'È un allenamento: se esci non perdi nulla.':'Puoi riprendere entro mezzanotte. Il nodo ricomincia, ma scatti e danni restano.')}</p><button data-i="${R.daily?'b':'x'}">${t(R.daily?'Torna al covo':'Abbandona la run')}</button>`)};
+function resume(){if(back){$('ov').replaceChildren(back);back=null;mode='pick';return}$('ov').hidden=true;mode='play';t0=performance.now()}
 
 /* ---------- comandi ---------- */
 let from=null,pend=0;
