@@ -63,7 +63,8 @@ button:disabled{opacity:.5;cursor:default}
 #st p,.res p{color:var(--dim)}.res{text-align:center}.res b{display:block;font-size:34px;line-height:1.2;margin-top:6px}
 
 .sumup{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;font-size:15px}.sumup div{background:var(--pan);padding:8px 4px}.sumup b{font-size:26px;margin:0}.sumup em{display:block;font-style:normal;font-weight:700;color:var(--win)}.res .how{font-size:14px;margin-top:10px}
-.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;font-size:14px;color:var(--dim)}.nums b{display:block;font-size:30px;line-height:1.2;color:var(--ink)}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;text-align:center;font-size:13px;color:var(--dim)}.week b{display:block;font-family:var(--mono);font-weight:400;font-size:15px;color:var(--ink)}.week i{display:block;margin:3px 0;background:var(--line)}.week .ko i{background:var(--bad)}.week .cur i{background:var(--me)}.week .cur.ko i{background:var(--bad)}.week .cur span{color:var(--ink);font-weight:700}
+.how{padding-bottom:8px}.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;font-size:14px;color:var(--dim)}.nums b{display:block;font-size:30px;line-height:1.2;color:var(--ink)}
 .dist{display:grid;grid-template-columns:72px 1fr;gap:5px 10px;font-size:14px;align-items:center}.dist i{display:block;font-style:normal;font-weight:700;text-align:right;padding:2px 8px;background:var(--line)}.dist .cur{background:var(--me);color:var(--on)}
 .next{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center;color:var(--dim)}.next b{display:block;font-size:22px;color:var(--ink)}
 summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--me)}.old{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
@@ -228,6 +229,8 @@ const LANG={en:{
   "{0} punti": "{0} points",
   "Record: {0} punti. Media: {1}.": "Best: {0} points. Average: {1}.",
   "Storico": "History",
+  "Ultimi 7 giorni": "Last 7 days",
+  "Come si calcolano i punti": "How points work",
   "persa": "lost",
   "Prossima torre tra": "Next tower in",
   "Condividi": "Share",
@@ -516,14 +519,22 @@ function stats(){
 function shareText(k){const x=S.hist[k],own=self===top&&location.protocol==='https:';
  return `${t('Scatto nella torre')} ${dayN(k)}\n${t('{0} punti',pts(x))}\n${t('Nodi {0}/{1}, scatti {2}, integrità {3}/3',x.sq.length,DLAST,x.d,x.hp)}`+(own?'\n'+location.origin+location.pathname:'')}
 const left=()=>{const n=new Date(),m=Math.max(1,Math.ceil((new Date(n.getFullYear(),n.getMonth(),n.getDate()+1)-n)/6e4));return `${Math.floor(m/60)} h ${m%60} min`};
+/* ultimi 7 giorni: una colonna al giorno, alta quanto i punti; vuota se non hai giocato */
+function week(now){
+ const n=new Date(),days=Array.from({length:7},(_,i)=>new Date(n.getFullYear(),n.getMonth(),n.getDate()-6+i));
+ const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ const v=days.map(d=>[d,key(d),S.hist[key(d)]]),mx=Math.max(1000,...v.map(q=>q[2]?pts(q[2]):0));
+ return `<h3>${t('Ultimi 7 giorni')}</h3><div class="week">${v.map(([d,q,x])=>`<div class="${q===now?'cur':''}${x&&!x.w?' ko':''}"><b>${x?pts(x):'–'}</b><i style="height:${x?Math.max(4,Math.round(56*pts(x)/mx)):2}px"></i><span>${d.toLocaleDateString(lang==='it'?'it-IT':'en-GB',{weekday:'short'})}</span></div>`).join('')}</div>`}
 function report(x,k,train){
  const z=stats(),h=S.hist,all=z.ks.map(q=>pts(h[q])),cnt=BUCK.map(([a,b])=>all.filter(v=>v>=a&&v<=b).length),mx=Math.max(1,...cnt);
  const cur=x?BUCK.findIndex(([a,b])=>pts(x)>=a&&pts(x)<=b):-1,pp=x&&parts(x);
- return (x?`<div class="res"><b>${t('{0} punti',pts(x))}</b><p>${train?t('Allenamento: non conta nelle statistiche.'):t('Torre n. {0}, {1}.',dayN(k),nice(k))}</p><div class="sumup">${[[x.sq.length+'/'+DLAST,'Nodi'],[x.d,'Scatti'],[x.hp+'/3','Integrità']].map(([v,l],i)=>`<div><b>${v}</b>${t(l)}<em>+${pp[[0,2,1][i]]}</em></div>`).join('')}</div><p class="how">${t('100 punti per nodo violato. Se finisci la torre, 50 per integrità rimasta e 10 per ogni scatto sotto {0}, contando tutti i nodi.',PAR)}</p></div>`:`<p>${t('Non hai ancora giocato la torre di oggi.')}</p>`)
+ return (x?`<div class="res"><b>${t('{0} punti',pts(x))}</b><p>${train?t('Allenamento: non conta nelle statistiche.'):t('Torre n. {0}, {1}.',dayN(k),nice(k))}</p><div class="sumup">${[[x.sq.length+'/'+DLAST,'Nodi'],[x.d,'Scatti'],[x.hp+'/3','Integrità']].map(([v,l],i)=>`<div><b>${v}</b>${t(l)}<em>+${pp[[0,2,1][i]]}</em></div>`).join('')}</div></div>`:`<p>${t('Non hai ancora giocato la torre di oggi.')}</p>`)
  +`<div class="next"><span>${t('Prossima torre tra')}<b class="left">${left()}</b></span>${S.hist[today()]?`<button class="go" data-s="share">${t('Condividi')}</button>`:''}</div><p class="msg" role="status"></p><textarea class="copy" readonly hidden aria-label="${t('Risultato da copiare')}"></textarea>`
+ +(z.n?week(train?null:k):'')
  +`<div class="nums"><div><b>${z.n}</b>${t('Partite')}</div><div><b>${z.n?Math.round(100*z.w/z.n):0}%</b>${t('Vittorie')}</div><div><b>${z.run}</b>${t('Vinte di fila')}</div><div><b>${z.best}</b>${t('Record di fila')}</div></div>
  ${z.n?`<p>${t('Record: {0} punti. Media: {1}.',Math.max(...all),Math.round(all.reduce((a,b)=>a+b)/all.length))}</p>`:''}<h3>${t('Punti per partita')}</h3><div class="dist">${cnt.map((c,i)=>`<span>${/^\d/.test(BN[i])?BN[i]:t(BN[i])}</span><div><i class="${i===cur&&!train?'cur':''}" style="width:${8+92*c/mx}%">${c}</i></div>`).join('')}</div>`
- +(z.n?`<details><summary>${t('Storico')}</summary>${z.ks.slice(-30).reverse().map(q=>`<div class="old"><span>${nice(q)}</span><span>${h[q].w?t('{0} scatti',h[q].d):t('persa')}</span><b>${t('{0} punti',pts(h[q]))}</b></div>`).join('')}</details>`:'')}
+ +(z.n?`<details open><summary>${t('Storico')}</summary>${z.ks.slice(-30).reverse().map(q=>`<div class="old"><span>${nice(q)}</span><span>${h[q].w?t('{0} scatti',h[q].d):t('persa')}</span><b>${t('{0} punti',pts(h[q]))}</b></div>`).join('')}</details>`:'')
+ +`<details><summary>${t('Come si calcolano i punti')}</summary><p class="how">${t('100 punti per nodo violato. Se finisci la torre, 50 per integrità rimasta e 10 per ogni scatto sotto {0}, contando tutti i nodi.',PAR)}</p></details>`}
 function panel(){const d=today(),x=S.hist[d];$('st').innerHTML=`<div><div class="cash"><h2>${t('Torre del giorno')}</h2><button data-s="x">${t('Chiudi')}</button></div>${report(x,d)}${x?`<button data-s="train">${t('Rigioca per allenarti')}</button>`:''}</div>`;$('st').hidden=false;$('st').scrollTop=0}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-s]');if(!b)return;const k=b.dataset.s;
  if(k==='x')$('st').hidden=true;
@@ -769,7 +780,7 @@ $('ov').addEventListener('click',e=>{
  if(k==='?'){R.rolls--;save();return offer()}
  if(k==='+')R.hp=Math.min(maxHp(),R.hp+1);else R.imp[k]=N(k)+1;sfx('pick');
  R.f++;R.pick=0;R.rh=0;save();room()});
-$('quit').onclick=()=>{if(mode!=='play'||D||clearT||R.hp<=0)return;tick();mode='pause';aim=null;draw();show((R.daily?`<h2>${t('Pausa')}</h2><p>${t(R.train?'È un allenamento: se esci non perdi nulla.':'Puoi riprendere entro mezzanotte. Il nodo ricomincia, ma scatti e danni restano.')}</p><button class="go" data-i="c">${t('Continua')}</button><button data-i="b">${t('Torna al covo')}</button>`:`<h2>${t('Lasciare la torre?')}</h2><p>${t('Tieni i crediti raccolti, ma perdi i programmi.')}</p><button class="go" data-i="c">${t('Continua')}</button><button data-i="x">${t('Torna al covo')}</button>`)+audioRow())};
+$('quit').onclick=()=>{if(mode==='end'){save();return hub()}if(mode!=='play'||D||clearT||R.hp<=0)return;tick();mode='pause';aim=null;draw();show((R.daily?`<h2>${t('Pausa')}</h2><p>${t(R.train?'È un allenamento: se esci non perdi nulla.':'Puoi riprendere entro mezzanotte. Il nodo ricomincia, ma scatti e danni restano.')}</p><button class="go" data-i="c">${t('Continua')}</button><button data-i="b">${t('Torna al covo')}</button>`:`<h2>${t('Lasciare la torre?')}</h2><p>${t('Tieni i crediti raccolti, ma perdi i programmi.')}</p><button class="go" data-i="c">${t('Continua')}</button><button data-i="x">${t('Torna al covo')}</button>`)+audioRow())};
 
 /* ---------- comandi ---------- */
 let from=null,pend=0;
