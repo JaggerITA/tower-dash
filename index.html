@@ -291,7 +291,7 @@ const LANG={en:{
   "Bomba logica": "Logic bomb",
   "Esplode poco dopo che la distruggi.": "Blows up shortly after you destroy it.",
   "Black ICE": "Black ICE",
-  "La Sentinella, in cima alla torre lunga.": "The Sentinel, at the top of the long tower.",
+  "La Sentinella, in cima alla torre lunga. Non si attraversa: ci rimbalzi sopra.": "The Sentinel, at the top of the long tower. You can't pass through it: you bounce off.",
   "ICE conosciuti": "Known ICE"
 }};
 const NAMES={it:'Italiano',en:'English'},missing=new Set();let lang='it';
@@ -408,7 +408,7 @@ let S=fresh();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const load=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.up)S={...fresh(),...s}}catch(e){}};
 
-const ICE=[["Mastino", "Ti insegue e morde chi resta nel cerchio."], ["Cecchino", "Fermo. Spara lungo la linea arancione."], ["Firewall", "Impenetrabile di fronte. Prendilo alle spalle."], ["Segugio", "Prende la mira, poi carica in linea retta."], ["Bomba logica", "Esplode poco dopo che la distruggi."], ["Black ICE", "La Sentinella, in cima alla torre lunga."]],ICO=['M22 6 38 22 22 38 6 22z','M22 6 36 14v16l-14 8-14-8V14zM22 22v18','M10 12h18v20H10zM34 8q8 14 0 28','M22 4 34 38 22 31 10 38z','M8 8h28v28H8zM22 14v10M22 28v3','M15 5h14l10 10v14L29 39H15L5 29V15zM22 14l8 8-8 8-8-8z'];
+const ICE=[["Mastino", "Ti insegue e morde chi resta nel cerchio."], ["Cecchino", "Fermo. Spara lungo la linea arancione."], ["Firewall", "Impenetrabile di fronte. Prendilo alle spalle."], ["Segugio", "Prende la mira, poi carica in linea retta."], ["Bomba logica", "Esplode poco dopo che la distruggi."], ["Black ICE", "La Sentinella, in cima alla torre lunga. Non si attraversa: ci rimbalzi sopra."]],ICO=['M22 6 38 22 22 38 6 22z','M22 6 36 14v16l-14 8-14-8V14zM22 22v18','M10 12h18v20H10zM34 8q8 14 0 28','M22 4 34 38 22 31 10 38z','M8 8h28v28H8zM22 14v10M22 28v3','M15 5h14l10 10v14L29 39H15L5 29V15zM22 14l8 8-8 8-8-8z'];
 
 /* ---------- audio: nessun file, tutto calcolato sul telefono ----------
    Musica ed effetti vengono scritti una volta in memoria e poi solo riprodotti: costa meno che sintetizzarli dal vivo.
@@ -629,7 +629,13 @@ function world(dt){
   P.x=q.x;P.y=q.y;P.a=q.a;
   if(N('scia'))T.push({x:D.px,y:D.py,X:P.x,Y:P.y,t:1.1});D.px=P.x;D.py=P.y;
   let stop=D.s>=Math.min(D.p.len,D.end||1e9);
-  for(const e of E)if(e.hp>0&&!D.hit.has(e)&&dist(e,P)<e.r+13){D.hit.add(e);
+  // il Black ICE e' solido: lo colpisci una volta per scatto e rimbalzi via, anche senza Proxy
+  const boss=E.find(e=>e.k==='sentinella'&&e.hp>0);
+  if(boss&&dist(boss,P)<boss.r+13){const nx=(P.x-boss.x)/(dist(boss,P)||1),ny=(P.y-boss.y)/(dist(boss,P)||1),dx=Math.cos(P.a),dy=Math.sin(P.a),dot=dx*nx+dy*ny;
+   if(!D.hit.has(boss)){D.hit.add(boss);harm(boss,1+N('doppia'))}
+   if(dot<0&&boss.hp>0){sfx('parry');F.push({ring:boss.r+12,x:boss.x,y:boss.y,t:.2,m:.2,c:C.me});
+    if((D.off=(D.off||0)+1)>4)stop=true;else{D.p=cast(Math.atan2(dy-2*dot*ny,dx-2*dot*nx),KICK);D.s=0;D.end=0;stop=false}}}
+  for(const e of E)if(e.k!=='sentinella'&&e.hp>0&&!D.hit.has(e)&&dist(e,P)<e.r+13){D.hit.add(e);
    if(parry(e,P.a)){sfx('parry');F.push({txt:'Parato',x:e.x,y:e.y-20,t:.5,m:.5});stop=true;break}
    harm(e,1+N('doppia'));if(++D.n>N('perf')&&!D.end)D.end=D.s+PAST}
   if(stop){D=null;rec=recT();
@@ -650,7 +656,7 @@ function world(dt){
    e.t+=dt;if(e.t<.4){e.a=a;if(e.t>0)walk(e,a,50,dt)}
    else if(e.t>.72){const x=e.x+Math.cos(e.a)*540*dt,y=e.y+Math.sin(e.a)*540*dt;if(e.t>1.14||blk(x,y,10))e.t=-.45;else{e.x=x;e.y=y;if(dist(e,P)<23)hurt(e.k)}}}
   else if(e.k==='sentinella'){
-   e.t+=dt;if(e.t<.95)e.a=a;if(e.t<.8)walk(e,a,26,dt);
+   e.t+=dt;if(e.t<.95)e.a=a;if(e.t<.8&&dist(e,P)>e.r+16)walk(e,a,26,dt);
    if(e.t>=1.35){e.t=0;e.n++;if(e.n%2)for(let i=0;i<10;i++)shoot(e,e.a+i*TAU/10,185);else for(const i of[-.24,0,.24])shoot(e,e.a+i,270);
     if(e.hp<=e.mx/2&&e.n%3===0&&E.filter(o=>o.k==='drone'&&o.hp>0).length<2)for(const x of[40,W-40])spawn('drone',x,50)}}
   else{
